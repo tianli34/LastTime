@@ -324,6 +324,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         ..showSnackBar(
           SnackBar(
             content: Text('今天已经记录过「${item.name}」'),
+            persist: false,
             action: SnackBarAction(
               label: '再记一次',
               onPressed: () => _addToday(item),
@@ -345,6 +346,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
       ..showSnackBar(
         SnackBar(
           content: Text('已记录「${item.name}」· 今天'),
+          persist: false,
           action: SnackBarAction(
             label: '撤销',
             onPressed: () => state.deleteRecord(
@@ -365,6 +367,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     messenger.showSnackBar(
       SnackBar(
         content: Text('已归档「${item.name}」'),
+        persist: false,
         action: SnackBarAction(
           label: '撤销',
           onPressed: () => state.setArchived(item, false),
@@ -537,6 +540,22 @@ class _DetailHeader extends StatelessWidget {
                     color: AppColors.muted,
                   ),
                 ),
+                if (item.showStatus &&
+                    stats.dueInDays != null &&
+                    stats.nextDate != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    '预计 ${monthDay(stats.nextDate!)} · '
+                    '${predictionHint(stats.dueInDays!)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.clayDeep,
+                    ),
+                  ),
+                ],
               ],
             ),
           ],

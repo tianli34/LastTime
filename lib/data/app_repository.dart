@@ -2,6 +2,7 @@ import 'package:sqflite_common/sqlite_api.dart';
 
 import '../models/item.dart';
 import '../models/item_record.dart';
+import '../utils/dates.dart';
 import 'app_database.dart';
 
 class AppRepository {
@@ -62,6 +63,32 @@ class AppRepository {
   Future<ItemRecord> insertRecord(ItemRecord record) async {
     final id = await _db.insert('records', record.toMap());
     return record.copyWith(id: id);
+  }
+
+  Future<List<ItemRecord>> insertRecords(List<ItemRecord> records) async {
+    final inserted = <ItemRecord>[];
+    await _db.transaction((txn) async {
+      for (final record in records) {
+        final id = await txn.insert('records', record.toMap());
+        inserted.add(record.copyWith(id: id));
+      }
+    });
+    return inserted;
+  }
+
+  Future<Map<DateTime, int>> loadDailyCounts(
+    DateTime start,
+    DateTime end,
+  ) async {
+    final rows = await _db.rawQuery(
+      'SELECT date, COUNT(*) AS total FROM records '
+      'WHERE date >= ? AND date <= ? GROUP BY date',
+      [isoDate(start), isoDate(end)],
+    );
+    return {
+      for (final row in rows)
+        parseIsoDate(row['date'] as String): (row['total'] as num).toInt(),
+    };
   }
 
   Future<void> updateRecord(ItemRecord record) async {

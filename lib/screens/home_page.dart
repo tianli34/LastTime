@@ -10,9 +10,11 @@ import '../utils/dates.dart';
 import '../widgets/emoji_tile.dart';
 import '../widgets/item_card.dart';
 import 'archived_page.dart';
+import 'data_transfer_page.dart';
 import 'item_detail_page.dart';
 import 'item_edit_page.dart';
 import 'record_edit_page.dart';
+import 'report_page.dart';
 
 enum HomeSort { longest, dueSoon, category }
 
@@ -45,6 +47,8 @@ class _HomePageState extends State<HomePage> {
                   child: _Header(
                     state: state,
                     onArchived: _openArchived,
+                    onReport: _openReport,
+                    onData: _openData,
                     onCreate: _createItem,
                   ),
                 ),
@@ -271,6 +275,7 @@ class _HomePageState extends State<HomePage> {
       ..showSnackBar(
         SnackBar(
           content: Text('已记录「${item.name}」· 今天'),
+          persist: false,
           action: SnackBarAction(
             label: '撤销',
             onPressed: () => state.deleteRecord(
@@ -288,6 +293,7 @@ class _HomePageState extends State<HomePage> {
       ..showSnackBar(
         SnackBar(
           content: Text('今天已经记录过「${item.name}」'),
+          persist: false,
           action: SnackBarAction(
             label: '再记一次',
             onPressed: () => _addToday(item),
@@ -301,17 +307,33 @@ class _HomePageState extends State<HomePage> {
       MaterialPageRoute(builder: (_) => const ArchivedPage()),
     );
   }
+
+  Future<void> _openReport() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const ReportPage()),
+    );
+  }
+
+  Future<void> _openData() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const DataTransferPage()),
+    );
+  }
 }
 
 class _Header extends StatelessWidget {
   const _Header({
     required this.state,
     required this.onArchived,
+    required this.onReport,
+    required this.onData,
     required this.onCreate,
   });
 
   final AppState state;
   final VoidCallback onArchived;
+  final VoidCallback onReport;
+  final VoidCallback onData;
   final VoidCallback onCreate;
 
   @override
@@ -372,14 +394,13 @@ class _Header extends StatelessWidget {
                   ],
                 ),
               ),
-              if (state.archivedItems.isNotEmpty) ...[
-                _HeaderAction(
-                  icon: Icons.inventory_2_outlined,
-                  tooltip: '已归档事项',
-                  onTap: onArchived,
-                ),
-                const SizedBox(width: 8),
-              ],
+              _HeaderMenu(
+                archivedCount: state.archivedItems.length,
+                onReport: onReport,
+                onData: onData,
+                onArchived: onArchived,
+              ),
+              const SizedBox(width: 8),
               _HeaderAction(
                 icon: Icons.add_rounded,
                 tooltip: '新建事项',
@@ -432,6 +453,115 @@ class _HeaderAction extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _HeaderMenu extends StatelessWidget {
+  const _HeaderMenu({
+    required this.archivedCount,
+    required this.onReport,
+    required this.onData,
+    required this.onArchived,
+  });
+
+  final int archivedCount;
+  final VoidCallback onReport;
+  final VoidCallback onData;
+  final VoidCallback onArchived;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      tooltip: '更多',
+      offset: const Offset(0, 48),
+      color: AppColors.card,
+      surfaceTintColor: Colors.transparent,
+      elevation: 6,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      onSelected: (value) {
+        switch (value) {
+          case 'report':
+            onReport();
+          case 'data':
+            onData();
+          case 'archived':
+            onArchived();
+        }
+      },
+      itemBuilder: (context) => [
+        _menuEntry(
+          value: 'report',
+          icon: Icons.insights_rounded,
+          title: '年度回顾',
+          subtitle: '年度报告与生活热力图',
+        ),
+        _menuEntry(
+          value: 'data',
+          icon: Icons.shield_outlined,
+          title: '数据备份',
+          subtitle: '导出 / 导入 CSV 与 JSON',
+        ),
+        if (archivedCount > 0)
+          _menuEntry(
+            value: 'archived',
+            icon: Icons.inventory_2_outlined,
+            title: '已归档事项',
+            subtitle: '共 $archivedCount 件',
+          ),
+      ],
+      child: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          shape: BoxShape.circle,
+          border: Border.all(color: AppColors.line),
+        ),
+        child: const Icon(
+          Icons.more_horiz_rounded,
+          size: 21,
+          color: AppColors.ink,
+        ),
+      ),
+    );
+  }
+
+  PopupMenuItem<String> _menuEntry({
+    required String value,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+  }) {
+    return PopupMenuItem<String>(
+      value: value,
+      child: Row(
+        children: [
+          Icon(icon, size: 19, color: AppColors.inkSoft),
+          const SizedBox(width: 12),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  color: AppColors.muted,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

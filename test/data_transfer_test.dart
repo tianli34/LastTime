@@ -1,0 +1,113 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:last_time/data/data_transfer.dart';
+import 'package:last_time/models/item.dart';
+import 'package:last_time/models/item_record.dart';
+
+final _item = Item(
+  id: 7,
+  name: '理发',
+  emoji: '💇',
+  colorValue: 0xFFC2704F,
+  category: '个人护理',
+  expectedDays: 30,
+  createdAt: DateTime(2026, 1, 2, 9),
+);
+
+final _records = [
+  ItemRecord(
+    id: 11,
+    itemId: 7,
+    date: DateTime(2026, 10, 26),
+    note: '剪短一点，顺便聊了聊',
+    cost: 35,
+    location: '楼下',
+    rating: 4,
+    createdAt: DateTime(2026, 10, 26, 18, 30),
+  ),
+  ItemRecord(
+    id: 12,
+    itemId: 7,
+    date: DateTime(2026, 11, 1),
+    note: '带"引号", 还有逗号\n和换行',
+    createdAt: DateTime(2026, 11, 1, 10),
+  ),
+];
+
+void main() {
+  test('JSON 导出后可以完整解析', () {
+    final text = DataTransfer.encodeJson([_item], _records);
+    final bundle = DataTransfer.parse(text);
+
+    expect(bundle.format, 'JSON');
+    expect(bundle.items, hasLength(1));
+    expect(bundle.records, hasLength(2));
+
+    final parsedItem = bundle.items.single;
+    expect(parsedItem.key, 'id:7');
+    expect(parsedItem.item.name, '理发');
+    expect(parsedItem.item.expectedDays, 30);
+    expect(parsedItem.item.colorValue, 0xFFC2704F);
+
+    final parsedRecord = bundle.records.first;
+    expect(parsedRecord.itemKey, 'id:7');
+    expect(parsedRecord.record.date, DateTime(2026, 10, 26));
+    expect(parsedRecord.record.note, '剪短一点，顺便聊了聊');
+    expect(parsedRecord.record.cost, 35);
+    expect(parsedRecord.record.rating, 4);
+  });
+
+  test('CSV 导出后可以还原引号、逗号与换行', () {
+    final text = DataTransfer.encodeCsv([_item], _records);
+    final bundle = DataTransfer.parse(text);
+
+    expect(bundle.format, 'CSV');
+    expect(bundle.items, hasLength(1));
+    expect(bundle.records, hasLength(2));
+
+    final item = bundle.items.single.item;
+    expect(item.name, '理发');
+    expect(item.emoji, '💇');
+    expect(item.category, '个人护理');
+    expect(item.expectedDays, 30);
+
+    final second = bundle.records[1].record;
+    expect(second.note, '带"引号", 还有逗号\n和换行');
+    expect(second.createdAt, DateTime(2026, 11, 1, 10));
+    expect(bundle.records.first.record.cost, 35);
+  });
+
+  test('CSV 可以按名称与分类聚合成事项', () {
+    const csv = '事项,分类,日期,备注\n洗牙,健康,2026-01-05,第一次\n洗牙,健康,2026-07-05,\n';
+    final bundle = DataTransfer.parse(csv);
+
+    expect(bundle.items, hasLength(1));
+    expect(bundle.items.single.item.name, '洗牙');
+    expect(bundle.items.single.item.expectedDays, 180);
+    expect(bundle.records, hasLength(2));
+  });
+
+  test('缺少必要列或日期无效时给出提示', () {
+    expect(
+      () => DataTransfer.parse('名字,日期\n理发,2026-01-01'),
+      throwsA(isA<DataTransferException>()),
+    );
+    expect(
+      () => DataTransfer.parse('事项,日期\n理发,不是日期'),
+      throwsA(isA<DataTransferException>()),
+    );
+  });
+
+  test('拒绝来自更高版本的 JSON 备份', () {
+    const json = '{"version": 99, "items": []}';
+    expect(
+      () => DataTransfer.parse(json),
+      throwsA(
+        isA<DataTransferException>().having(
+          (error) => error.message,
+          'message',
+          contains('升级'),
+        ),
+      ),
+    );
+  });
+}

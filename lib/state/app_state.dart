@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../data/app_repository.dart';
+import '../data/data_transfer.dart';
 import '../models/item.dart';
 import '../models/item_record.dart';
 import '../models/item_stats.dart';
@@ -14,10 +15,25 @@ class AppState extends ChangeNotifier {
   final List<Item> _items = [];
   final Map<int, List<ItemRecord>> _recordsByItem = {};
   bool _ready = false;
+  int _dataVersion = 0;
 
   bool get isReady => _ready;
 
+  int get dataVersion => _dataVersion;
+
   List<Item> get items => List.unmodifiable(_items);
+
+  List<ItemRecord> get allRecords {
+    final records = [
+      for (final itemRecords in _recordsByItem.values) ...itemRecords,
+    ];
+    records.sort((a, b) {
+      final byDate = a.date.compareTo(b.date);
+      if (byDate != 0) return byDate;
+      return a.createdAt.compareTo(b.createdAt);
+    });
+    return records;
+  }
 
   List<Item> get activeItems =>
       _items.where((item) => !item.archived).toList(growable: false);
@@ -47,7 +63,7 @@ class AppState extends ChangeNotifier {
       _sortRecords(itemId);
     }
     _ready = true;
-    notifyListeners();
+    _notify();
   }
 
   List<ItemRecord> recordsFor(int itemId) {
@@ -71,7 +87,7 @@ class AppState extends ChangeNotifier {
     final saved = await _repository.insertItem(item);
     _items.add(saved);
     _sortItems();
-    notifyListeners();
+    _notify();
     return saved;
   }
 
@@ -79,7 +95,7 @@ class AppState extends ChangeNotifier {
     final saved = await _repository.insertItems(items);
     _items.addAll(saved);
     _sortItems();
-    notifyListeners();
+    _notify();
     return saved;
   }
 
@@ -91,7 +107,7 @@ class AppState extends ChangeNotifier {
     } else {
       _items.add(item);
     }
-    notifyListeners();
+    _notify();
   }
 
   Future<void> deleteItem(Item item) async {
@@ -100,7 +116,7 @@ class AppState extends ChangeNotifier {
     await _repository.deleteItem(id);
     _items.removeWhere((entry) => entry.id == id);
     _recordsByItem.remove(id);
-    notifyListeners();
+    _notify();
   }
 
   Future<void> setArchived(Item item, bool archived) async {
@@ -111,7 +127,7 @@ class AppState extends ChangeNotifier {
     final saved = await _repository.insertRecord(record);
     (_recordsByItem[record.itemId] ??= <ItemRecord>[]).add(saved);
     _sortRecords(record.itemId);
-    notifyListeners();
+    _notify();
     return saved;
   }
 
@@ -134,7 +150,7 @@ class AppState extends ChangeNotifier {
       if (index >= 0) list[index] = record;
     }
     _sortRecords(record.itemId);
-    notifyListeners();
+    _notify();
   }
 
   Future<void> deleteRecord(int recordId, {required int itemId}) async {
@@ -144,8 +160,102 @@ class AppState extends ChangeNotifier {
       list.removeWhere((entry) => entry.id == recordId);
       if (list.isEmpty) _recordsByItem.remove(itemId);
     }
+    _notify();
+  }
+
+  Future<Map<DateTime, int>> dailyCountsForYear(int year) {
+    return _repository.loadDailyCounts(
+      DateTime(year, 1, 1),
+      DateTime(year, 12, 31),
+    );
+  }
+
+  Future<ImportOutcome> importBundle(ImportBundle bundle) async {
+    final existingByKey = <String, Item>{
+      for (final item in _items) _itemKey(item): item,
+    };
+    final itemIdByKey = <String, int>{};
+    final pending = <ImportItem>[];
+    for (final entry in bundle.items) {
+      final existing = existingByKey[_itemKey(entry.item)];
+      final existingId = existing?.id;
+      if (existingId != null) {
+        itemIdByKey[entry.key] = existingId;
+      } else {
+        pending.add(entry);
+      }
+    }
+
+    if (pending.isNotEmpty) {
+      final saved = await _repository.insertItems([
+        for (final entry in pending) entry.item,
+      ]);
+      for (var index = 0; index < saved.length; index++) {
+        final item = saved[index];
+        itemIdByKey[pending[index].key] = item.id!;
+        _items.add(item);
+        existingByKey[_itemKey(item)] = item;
+      }
+      _sortItems();
+    }
+
+    final seen = <String>{for (final record in allRecords) _recordKey(record)};
+    final toInsert = <ItemRecord>[];
+    var skipped = 0;
+    for (final entry in bundle.records) {
+      final itemId = itemIdByKey[entry.itemKey];
+      if (itemId == null) {
+        skipped++;
+        continue;
+      }
+      final source = entry.record;
+      final record = ItemRecord(
+        itemId: itemId,
+        date: source.date,
+        note: source.note,
+        cost: source.cost,
+        location: source.location,
+        photoBase64: source.photoBase64,
+        rating: source.rating,
+        createdAt: source.createdAt,
+      );
+      if (!seen.add(_recordKey(record))) {
+        skipped++;
+        continue;
+      }
+      toInsert.add(record);
+    }
+
+    if (toInsert.isNotEmpty) {
+      final saved = await _repository.insertRecords(toInsert);
+      for (final record in saved) {
+        (_recordsByItem[record.itemId] ??= <ItemRecord>[]).add(record);
+      }
+      for (final itemId in toInsert.map((record) => record.itemId).toSet()) {
+        _sortRecords(itemId);
+      }
+    }
+
+    _notify();
+    return ImportOutcome(
+      itemsAdded: pending.length,
+      recordsAdded: toInsert.length,
+      recordsSkipped: skipped,
+    );
+  }
+
+  void _notify() {
+    _dataVersion++;
     notifyListeners();
   }
+
+  String _itemKey(Item item) =>
+      '${item.name.trim().toLowerCase()}\u0000'
+      '${item.category.trim().toLowerCase()}';
+
+  String _recordKey(ItemRecord record) =>
+      '${record.itemId}\u0000${isoDate(record.date)}\u0000'
+      '${record.createdAt.millisecondsSinceEpoch}';
 
   void _sortItems() {
     _items.sort((a, b) {

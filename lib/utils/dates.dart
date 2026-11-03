@@ -77,6 +77,13 @@ String formatDays(num days) {
   return '$rounded 天';
 }
 
+String predictionHint(int days) {
+  if (days > 1) return '大约 $days 天后';
+  if (days == 1) return '大约明天';
+  if (days == 0) return '大约今天';
+  return '已到预计时间';
+}
+
 String formatCostInput(double? cost) {
   if (cost == null) return '';
   if (cost == cost.roundToDouble()) return cost.toStringAsFixed(0);

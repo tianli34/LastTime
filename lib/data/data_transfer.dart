@@ -1,0 +1,515 @@
+import 'dart:convert';
+
+import '../models/item.dart';
+import '../models/item_record.dart';
+import '../theme/app_colors.dart';
+import '../utils/dates.dart';
+import 'presets.dart';
+
+class DataTransferException implements Exception {
+  DataTransferException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+class ImportItem {
+  const ImportItem({required this.key, required this.item});
+
+  final String key;
+  final Item item;
+}
+
+class ImportRecord {
+  const ImportRecord({required this.itemKey, required this.record});
+
+  final String itemKey;
+  final ItemRecord record;
+}
+
+class ImportBundle {
+  const ImportBundle({
+    required this.format,
+    required this.items,
+    required this.records,
+  });
+
+  final String format;
+  final List<ImportItem> items;
+  final List<ImportRecord> records;
+}
+
+class ImportOutcome {
+  const ImportOutcome({
+    required this.itemsAdded,
+    required this.recordsAdded,
+    required this.recordsSkipped,
+  });
+
+  final int itemsAdded;
+  final int recordsAdded;
+  final int recordsSkipped;
+}
+
+class DataTransfer {
+  static const jsonFormat = 'last_time.backup';
+  static const schemaVersion = 1;
+
+  static const _csvHeaders = [
+    '事项',
+    '图标',
+    '分类',
+    '日期',
+    '备注',
+    '花费',
+    '地点',
+    '评分',
+    '记录时间',
+  ];
+
+  static String encodeJson(
+    List<Item> items,
+    List<ItemRecord> records, {
+    DateTime? exportedAt,
+  }) {
+    final payload = <String, Object?>{
+      'format': jsonFormat,
+      'version': schemaVersion,
+      'exported_at': (exportedAt ?? DateTime.now()).toIso8601String(),
+      'items': [for (final item in items) _itemToJson(item)],
+      'records': [for (final record in records) _recordToJson(record)],
+    };
+    return const JsonEncoder.withIndent('  ').convert(payload);
+  }
+
+  static Map<String, Object?> _itemToJson(Item item) {
+    return {
+      'id': item.id,
+      'name': item.name,
+      'emoji': item.emoji,
+      'color': item.colorValue,
+      'category': item.category,
+      'expected_days': item.expectedDays,
+      'show_status': item.showStatus,
+      'reminder_on': item.reminderOn,
+      'archived': item.archived,
+      'created_at': item.createdAt.toIso8601String(),
+    };
+  }
+
+  static Map<String, Object?> _recordToJson(ItemRecord record) {
+    return {
+      'item_id': record.itemId,
+      'date': isoDate(record.date),
+      'note': record.note,
+      'cost': record.cost,
+      'location': record.location,
+      'photo': record.photoBase64,
+      'rating': record.rating,
+      'created_at': record.createdAt.toIso8601String(),
+    };
+  }
+
+  static String encodeCsv(List<Item> items, List<ItemRecord> records) {
+    final itemsById = {
+      for (final item in items)
+        if (item.id != null) item.id!: item,
+    };
+    final buffer = StringBuffer()..writeln(_csvHeaders.join(','));
+    for (final record in records) {
+      final item = itemsById[record.itemId];
+      if (item == null) continue;
+      buffer.writeln(
+        [
+          _csvCell(item.name),
+          _csvCell(item.emoji),
+          _csvCell(item.category),
+          isoDate(record.date),
+          _csvCell(record.note),
+          record.cost == null ? '' : formatCostInput(record.cost),
+          _csvCell(record.location),
+          record.rating?.toString() ?? '',
+          record.createdAt.toIso8601String(),
+        ].join(','),
+      );
+    }
+    return buffer.toString();
+  }
+
+  static String _csvCell(Object? value) {
+    final text = value?.toString() ?? '';
+    if (text.contains(RegExp(r'[",\n\r]'))) {
+      return '"${text.replaceAll('"', '""')}"';
+    }
+    return text;
+  }
+
+  static ImportBundle parse(String raw) {
+    final text = raw.trim();
+    if (text.isEmpty) {
+      throw DataTransferException('没有可导入的内容');
+    }
+    if (text.startsWith('{') || text.startsWith('[')) {
+      return decodeJson(text);
+    }
+    return decodeCsv(text);
+  }
+
+  static ImportBundle decodeJson(String raw) {
+    Object? decoded;
+    try {
+      decoded = jsonDecode(raw);
+    } catch (_) {
+      throw DataTransferException('JSON 格式不正确，请确认整段内容都复制完整');
+    }
+    if (decoded is! Map) {
+      throw DataTransferException('JSON 备份的顶层需要是一个对象');
+    }
+    final version = decoded['version'];
+    if (version is num && version > schemaVersion) {
+      throw DataTransferException('备份来自更新的版本，请先升级「上次」');
+    }
+    final rawItems = decoded['items'];
+    if (rawItems is! List) {
+      throw DataTransferException('备份里没有找到事项数据');
+    }
+
+    final items = <ImportItem>[];
+    final usedKeys = <String>{};
+    for (var index = 0; index < rawItems.length; index++) {
+      final map = rawItems[index];
+      if (map is! Map) {
+        throw DataTransferException('第 ${index + 1} 个事项的格式不正确');
+      }
+      final name = _textOrNull(map['name']);
+      if (name == null) {
+        throw DataTransferException('第 ${index + 1} 个事项缺少名称');
+      }
+      final category = _textOrNull(map['category']) ?? '其他';
+      final sourceId = map['id'];
+      var key = sourceId == null ? 'item:$index' : 'id:$sourceId';
+      var suffix = 1;
+      while (!usedKeys.add(key)) {
+        key = '${sourceId == null ? 'item' : 'id'}:$sourceId#$suffix';
+        suffix++;
+      }
+      items.add(
+        ImportItem(
+          key: key,
+          item: Item(
+            name: name,
+            emoji: _textOrNull(map['emoji']) ?? '📌',
+            colorValue: _intOrNull(map['color']) ?? _fallbackColor(name),
+            category: category,
+            expectedDays: _positiveInt(map['expected_days']),
+            showStatus: _bool(map['show_status'], fallback: true),
+            reminderOn: _bool(map['reminder_on'], fallback: false),
+            archived: _bool(map['archived'], fallback: false),
+            createdAt: _dateTime(
+              map['created_at'],
+              fallback: DateTime.now(),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final records = <ImportRecord>[];
+    final rawRecords = decoded['records'];
+    if (rawRecords is List) {
+      for (var index = 0; index < rawRecords.length; index++) {
+        final map = rawRecords[index];
+        if (map is! Map) {
+          throw DataTransferException('第 ${index + 1} 条记录的格式不正确');
+        }
+        final date = _parseDate(map['date']);
+        if (date == null) {
+          throw DataTransferException('第 ${index + 1} 条记录的日期不正确');
+        }
+        final sourceItemId = map['item_id'] ?? map['itemId'];
+        records.add(
+          ImportRecord(
+            itemKey: sourceItemId == null ? '' : 'id:$sourceItemId',
+            record: ItemRecord(
+              itemId: 0,
+              date: date,
+              note: _textOrNull(map['note']),
+              cost: _doubleOrNull(map['cost']),
+              location: _textOrNull(map['location']),
+              photoBase64: _textOrNull(map['photo'] ?? map['photo_base64']),
+              rating: _intOrNull(map['rating']),
+              createdAt: _dateTime(
+                map['created_at'],
+                fallback: DateTime(date.year, date.month, date.day),
+              ),
+            ),
+          ),
+        );
+      }
+    }
+
+    return ImportBundle(format: 'JSON', items: items, records: records);
+  }
+
+  static ImportBundle decodeCsv(String raw) {
+    final rows = _parseCsv(raw.replaceFirst('\uFEFF', ''));
+    if (rows.isEmpty) {
+      throw DataTransferException('CSV 里没有内容');
+    }
+    final header = [for (final cell in rows.first) cell.trim()];
+    final columnIndex = <String, int>{
+      for (var index = 0; index < header.length; index++) header[index]: index,
+    };
+    int? column(List<String> names) {
+      for (final name in names) {
+        final index = columnIndex[name];
+        if (index != null) return index;
+      }
+      return null;
+    }
+
+    final nameColumn = column(['事项', '名称', 'name']);
+    final dateColumn = column(['日期', 'date']);
+    if (nameColumn == null || dateColumn == null) {
+      throw DataTransferException('CSV 需要包含「事项」和「日期」两列');
+    }
+    final emojiColumn = column(['图标', 'emoji']);
+    final categoryColumn = column(['分类', 'category']);
+    final noteColumn = column(['备注', 'note']);
+    final costColumn = column(['花费', '费用', 'cost']);
+    final locationColumn = column(['地点', 'location']);
+    final ratingColumn = column(['评分', 'rating']);
+    final createdColumn = column(['记录时间', '创建时间', 'created_at', 'createdAt']);
+
+    final drafts = <String, _CsvItemDraft>{};
+    final records = <ImportRecord>[];
+    for (var index = 1; index < rows.length; index++) {
+      final row = rows[index];
+      if (row.every((cell) => cell.trim().isEmpty)) continue;
+      String cell(int? columnIndex) {
+        if (columnIndex == null || columnIndex >= row.length) return '';
+        return row[columnIndex].trim();
+      }
+
+      final name = cell(nameColumn);
+      final date = _parseDate(cell(dateColumn));
+      if (name.isEmpty || date == null) {
+        throw DataTransferException('第 ${index + 1} 行缺少事项名称或日期不正确');
+      }
+      final category = cell(categoryColumn).isEmpty ? '其他' : cell(categoryColumn);
+      final key = 'csv:${name.toLowerCase()}|${category.toLowerCase()}';
+      final emoji = cell(emojiColumn);
+      final createdAt = _tryParseDateTime(cell(createdColumn)) ?? date;
+      final draft = drafts.putIfAbsent(
+        key,
+        () => _CsvItemDraft(
+          name: name,
+          category: category,
+          emoji: emoji,
+          createdAt: createdAt,
+        ),
+      );
+      if (draft.emoji.isEmpty && emoji.isNotEmpty) draft.emoji = emoji;
+      if (createdAt.isBefore(draft.createdAt)) draft.createdAt = createdAt;
+
+      records.add(
+        ImportRecord(
+          itemKey: key,
+          record: ItemRecord(
+            itemId: 0,
+            date: date,
+            note: _textOrNull(cell(noteColumn)),
+            cost: _doubleOrNull(cell(costColumn)),
+            location: _textOrNull(cell(locationColumn)),
+            rating: _intOrNull(cell(ratingColumn)),
+            createdAt: createdAt,
+          ),
+        ),
+      );
+    }
+
+    if (records.isEmpty) {
+      throw DataTransferException('CSV 里没有可导入的记录');
+    }
+
+    return ImportBundle(
+      format: 'CSV',
+      items: [
+        for (final entry in drafts.entries)
+          ImportItem(key: entry.key, item: entry.value.toItem()),
+      ],
+      records: records,
+    );
+  }
+
+  static List<List<String>> _parseCsv(String input) {
+    final rows = <List<String>>[];
+    var row = <String>[];
+    final field = StringBuffer();
+    var inQuotes = false;
+    var index = 0;
+    while (index < input.length) {
+      final char = input[index];
+      if (inQuotes) {
+        if (char == '"') {
+          if (index + 1 < input.length && input[index + 1] == '"') {
+            field.write('"');
+            index += 2;
+            continue;
+          }
+          inQuotes = false;
+          index++;
+          continue;
+        }
+        field.write(char);
+        index++;
+        continue;
+      }
+      if (char == '"') {
+        inQuotes = true;
+        index++;
+        continue;
+      }
+      if (char == ',') {
+        row.add(field.toString());
+        field.clear();
+        index++;
+        continue;
+      }
+      if (char == '\r') {
+        index++;
+        continue;
+      }
+      if (char == '\n') {
+        row.add(field.toString());
+        field.clear();
+        rows.add(row);
+        row = <String>[];
+        index++;
+        continue;
+      }
+      field.write(char);
+      index++;
+    }
+    if (field.isNotEmpty || row.isNotEmpty) {
+      row.add(field.toString());
+      rows.add(row);
+    }
+    return rows;
+  }
+
+  static int _fallbackColor(String name) {
+    final palette = AppColors.itemPalette;
+    final index = name.hashCode.abs() % palette.length;
+    return palette[index].toARGB32();
+  }
+
+  static String? _textOrNull(Object? value) {
+    if (value == null) return null;
+    final text = value.toString().trim();
+    return text.isEmpty ? null : text;
+  }
+
+  static double? _doubleOrNull(Object? value) {
+    if (value is num) return value.toDouble();
+    if (value is String) {
+      final text = value.trim().replaceAll(RegExp(r'[¥￥,]'), '');
+      if (text.isEmpty) return null;
+      return double.tryParse(text);
+    }
+    return null;
+  }
+
+  static int? _intOrNull(Object? value) {
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value.trim());
+    return null;
+  }
+
+  static int? _positiveInt(Object? value) {
+    final parsed = _intOrNull(value);
+    if (parsed == null || parsed <= 0) return null;
+    return parsed;
+  }
+
+  static bool _bool(Object? value, {required bool fallback}) {
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    if (value is String) {
+      final text = value.trim().toLowerCase();
+      if (text == 'true' || text == '1' || text == '是') return true;
+      if (text == 'false' || text == '0' || text == '否') return false;
+    }
+    return fallback;
+  }
+
+  static DateTime? _parseDate(Object? value) {
+    if (value == null) return null;
+    final text = value.toString().trim();
+    if (text.isEmpty) return null;
+    final parts = text.replaceAll('/', '-').split('-');
+    if (parts.length < 3) return null;
+    final year = int.tryParse(parts[0]);
+    final month = int.tryParse(parts[1]);
+    final day = int.tryParse(parts[2].split('T').first.split(' ').first);
+    if (year == null || month == null || day == null) return null;
+    final date = DateTime(year, month, day);
+    if (date.year != year || date.month != month || date.day != day) {
+      return null;
+    }
+    return date;
+  }
+
+  static DateTime? _tryParseDateTime(String value) {
+    if (value.isEmpty) return null;
+    final parsed = DateTime.tryParse(value);
+    if (parsed != null) return parsed;
+    return _parseDate(value);
+  }
+
+  static DateTime _dateTime(Object? value, {required DateTime fallback}) {
+    if (value is num) {
+      return DateTime.fromMillisecondsSinceEpoch(value.toInt());
+    }
+    if (value is String) {
+      return _tryParseDateTime(value.trim()) ?? fallback;
+    }
+    return fallback;
+  }
+}
+
+class _CsvItemDraft {
+  _CsvItemDraft({
+    required this.name,
+    required this.category,
+    required this.emoji,
+    required this.createdAt,
+  });
+
+  final String name;
+  final String category;
+  String emoji;
+  DateTime createdAt;
+
+  ItemPreset? get _preset {
+    for (final preset in itemPresets) {
+      if (preset.name == name) return preset;
+    }
+    return null;
+  }
+
+  Item toItem() {
+    final preset = _preset;
+    return Item(
+      name: name,
+      emoji: emoji.isNotEmpty ? emoji : (preset?.emoji ?? '📌'),
+      colorValue: preset?.color.toARGB32() ??
+          DataTransfer._fallbackColor(name),
+      category: category,
+      expectedDays: preset?.expectedDays,
+      createdAt: createdAt,
+    );
+  }
+}

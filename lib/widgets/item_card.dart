@@ -89,6 +89,33 @@ class ItemCard extends StatelessWidget {
               _DayBadge(stats: stats),
             ],
           ),
+          if (item.showStatus &&
+              stats.dueInDays != null &&
+              stats.nextDate != null) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                const Icon(
+                  Icons.auto_awesome_rounded,
+                  size: 12,
+                  color: AppColors.muted,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    '预计 ${monthDay(stats.nextDate!)} · '
+                    '${predictionHint(stats.dueInDays!)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.inkSoft,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 14),
           Row(
             children: [

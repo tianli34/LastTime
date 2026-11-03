@@ -34,4 +34,11 @@ void main() {
     expect(formatCostInput(12.5), '12.5');
     expect(formatCostInput(12), '12');
   });
+
+  test('预测文案', () {
+    expect(predictionHint(15), '大约 15 天后');
+    expect(predictionHint(1), '大约明天');
+    expect(predictionHint(0), '大约今天');
+    expect(predictionHint(-3), '已到预计时间');
+  });
 }
