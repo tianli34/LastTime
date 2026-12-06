@@ -46,3 +46,9 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# 应用图标生成产物（设计源与生成脚本见 assets/branding 和 scripts/）
+/lasttime_app_icon_bundle/
+
+# WorkBuddy 项目数据
+/.workbuddy/
