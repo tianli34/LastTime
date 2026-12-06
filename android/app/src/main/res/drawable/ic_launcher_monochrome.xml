@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+
+    <group
+        android:pivotX="514"
+        android:pivotY="566.5"
+        android:scaleX="0.93"
+        android:scaleY="0.93"
+        android:translateX="-2"
+        android:translateY="-54.5">
+
+        <path
+            android:pathData="M735,795A290,290 0 1 1 764,365"
+            android:fillColor="#00000000"
+            android:strokeColor="#FF000000"
+            android:strokeWidth="72"
+            android:strokeLineCap="round" />
+
+        <path
+            android:pathData="M261,710a13,13 0 1,0 26,0a13,13 0 1,0 -26,0z"
+            android:fillColor="#FF000000" />
+        <path
+            android:pathData="M213,462a13,13 0 1,0 26,0a13,13 0 1,0 -26,0z"
+            android:fillColor="#FF000000" />
+
+        <path
+            android:pathData="M512,516L512,350"
+            android:fillColor="#00000000"
+            android:strokeColor="#FF000000"
+            android:strokeWidth="42"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M512,516L646,516"
+            android:fillColor="#00000000"
+            android:strokeColor="#FF000000"
+            android:strokeWidth="42"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M476,516a36,36 0 1,0 72,0a36,36 0 1,0 -72,0z"
+            android:fillColor="#FF000000" />
+
+        <!-- 主题图标只取 alpha，标记做成空心环以保留层次 -->
+        <path
+            android:pathData="M703,365a61,61 0 1,0 122,0a61,61 0 1,0 -122,0z"
+            android:fillColor="#00000000"
+            android:strokeColor="#FF000000"
+            android:strokeWidth="19" />
+        <path
+            android:pathData="M751,365a13,13 0 1,0 26,0a13,13 0 1,0 -26,0z"
+            android:fillColor="#FF000000" />
+    </group>
+</vector>

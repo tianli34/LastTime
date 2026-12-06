@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+
+    <path android:pathData="M0,0h1024v1024h-1024z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="0"
+                android:startY="0"
+                android:endX="1024"
+                android:endY="1024"
+                android:startColor="#FFFCFAF5"
+                android:endColor="#FFF2EAE0" />
+        </aapt:attr>
+    </path>
+
+    <!-- 光晕：SVG 的 objectBoundingBox 以 r=430 圆的包围盒（82..942）为基准 -->
+    <path android:pathData="M512,82a430,430 0 1,0 0,860a430,430 0 1,0 0,-860z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="494.8"
+                android:centerY="460.4"
+                android:gradientRadius="498.8"
+                android:startColor="#B8FFFFFF"
+                android:endColor="#00E8DCCB" />
+        </aapt:attr>
+    </path>
+</vector>

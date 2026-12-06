@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+
+    <!-- 内容中心 (514,566.5) 归位到画布中心，0.93 缩放使外接圆半径落在自适应安全圆内 -->
+    <group
+        android:pivotX="514"
+        android:pivotY="566.5"
+        android:scaleX="0.93"
+        android:scaleY="0.93"
+        android:translateX="-2"
+        android:translateY="-54.5">
+
+        <!-- 环的柔和投影，用两层宽描边近似 SVG 的高斯模糊 -->
+        <group android:translateY="13">
+            <path
+                android:pathData="M735,795A290,290 0 1 1 764,365"
+                android:fillColor="#00000000"
+                android:strokeColor="#0D7E6554"
+                android:strokeWidth="96"
+                android:strokeLineCap="round" />
+            <path
+                android:pathData="M735,795A290,290 0 1 1 764,365"
+                android:fillColor="#00000000"
+                android:strokeColor="#1A7E6554"
+                android:strokeWidth="82"
+                android:strokeLineCap="round" />
+        </group>
+
+        <path
+            android:pathData="M735,795A290,290 0 1 1 764,365"
+            android:fillColor="#00000000"
+            android:strokeColor="#FF2A2420"
+            android:strokeWidth="72"
+            android:strokeLineCap="round" />
+
+        <path
+            android:pathData="M261,710a13,13 0 1,0 26,0a13,13 0 1,0 -26,0z"
+            android:fillColor="#FF6E8F7B" />
+        <path
+            android:pathData="M213,462a13,13 0 1,0 26,0a13,13 0 1,0 -26,0z"
+            android:fillColor="#B86E8F7B" />
+
+        <path
+            android:pathData="M512,516L512,350"
+            android:fillColor="#00000000"
+            android:strokeColor="#FF2A2420"
+            android:strokeWidth="42"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M512,516L646,516"
+            android:fillColor="#00000000"
+            android:strokeColor="#FFC2704F"
+            android:strokeWidth="42"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M476,516a36,36 0 1,0 72,0a36,36 0 1,0 -72,0z"
+            android:fillColor="#FFC2704F"
+            android:strokeColor="#FFFAF7F1"
+            android:strokeWidth="12" />
+
+        <!-- 最近一次标记的光晕，同样以叠加圆近似 -->
+        <path
+            android:pathData="M691,365a73,73 0 1,0 146,0a73,73 0 1,0 -146,0z"
+            android:fillColor="#0E8D503A" />
+        <path
+            android:pathData="M698,365a66,66 0 1,0 132,0a66,66 0 1,0 -132,0z"
+            android:fillColor="#148D503A" />
+
+        <path
+            android:pathData="M703,365a61,61 0 1,0 122,0a61,61 0 1,0 -122,0z"
+            android:fillColor="#FFC2704F"
+            android:strokeColor="#FFFAF7F1"
+            android:strokeWidth="19" />
+        <path
+            android:pathData="M751,365a13,13 0 1,0 26,0a13,13 0 1,0 -26,0z"
+            android:fillColor="#F2FAF7F1" />
+    </group>
+</vector>
