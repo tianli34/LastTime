@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -5,6 +7,7 @@ import '../data/presets.dart';
 import '../models/item.dart';
 import '../state/app_state.dart';
 import '../theme/app_colors.dart';
+import '../utils/emoji_input.dart';
 import '../widgets/app_card.dart';
 import '../widgets/emoji_tile.dart';
 
@@ -20,11 +23,16 @@ class ItemEditPage extends StatefulWidget {
 class _ItemEditPageState extends State<ItemEditPage> {
   late final TextEditingController _nameController;
   late final TextEditingController _expectedController;
+  late final FocusNode _nameFocus;
   late String _emoji;
   late Color _color;
   late String _category;
   late bool _showStatus;
   bool _saving = false;
+
+  /// 名称框里那串字是不是上一个图标自动带入的。记住具体内容而不是布尔标记，
+  /// 这样用户哪怕只是点进输入框挪一下光标，也不会被当成改过名字。
+  String? _nameFromEmoji;
 
   bool get _isEditing => widget.item != null;
 
@@ -33,10 +41,12 @@ class _ItemEditPageState extends State<ItemEditPage> {
     super.initState();
     final item = widget.item;
     _nameController = TextEditingController(text: item?.name ?? '');
+    _nameController.addListener(_onNameChanged);
     _expectedController = TextEditingController(
       text: item?.expectedDays?.toString() ?? '',
     );
     _expectedController.addListener(_onExpectedChanged);
+    _nameFocus = FocusNode();
     _emoji = item?.emoji ?? emojiChoices.first;
     _color = item == null ? AppColors.itemPalette.first : Color(item.colorValue);
     _category = item?.category ?? itemCategories.first;
@@ -46,13 +56,28 @@ class _ItemEditPageState extends State<ItemEditPage> {
   @override
   void dispose() {
     _expectedController.removeListener(_onExpectedChanged);
+    _nameController.removeListener(_onNameChanged);
     _nameController.dispose();
     _expectedController.dispose();
+    _nameFocus.dispose();
     super.dispose();
   }
 
   void _onExpectedChanged() {
     if (mounted) setState(() {});
+  }
+
+  /// 名称框内容一变就重建，好让清空按钮跟着出现 / 消失。
+  void _onNameChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// 一键清空名称：顺便把「这是图标自动带入的名字」的记录也清掉，
+  /// 这样之后换图标时仍能正常带入默认名称，点完保持光标在框里。
+  void _clearName() {
+    _nameFromEmoji = null;
+    _nameController.clear();
+    _nameFocus.requestFocus();
   }
 
   Future<void> _save() async {
@@ -140,8 +165,78 @@ class _ItemEditPageState extends State<ItemEditPage> {
     Navigator.of(context).pop('deleted');
   }
 
+  /// 选中分类：立刻记一次使用，让它下次排在候选列表前面。
+  void _chooseCategory(String category) {
+    if (category == _category) return;
+    setState(() => _category = category);
+    unawaited(context.read<AppState>().noteCategoryUsed(category));
+  }
+
+  /// 选图标：名称框还空着，或者里面就是上一个图标自动带入的名字时，
+  /// 跟着换成这个图标对应的默认事项名称；用户自己写过的名字不动。
+  void _chooseEmoji(String emoji) {
+    setState(() {
+      _emoji = emoji;
+      final suggestion = nameForEmojiSelection(
+        emoji: emoji,
+        currentName: _nameController.text,
+        autoFilledName: _nameFromEmoji,
+      );
+      if (suggestion == null) return;
+      _nameController.value = TextEditingValue(
+        text: suggestion,
+        selection: TextSelection.collapsed(offset: suggestion.length),
+      );
+      _nameFromEmoji = suggestion.isEmpty ? null : suggestion;
+    });
+  }
+
+  /// 添加自定义图标：输入或从快捷候选里挑一个，立刻选中并记住。
+  Future<void> _addCustomEmoji() async {
+    final emoji = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => const _CustomEmojiDialog(),
+    );
+    if (emoji == null || !mounted) return;
+    _chooseEmoji(emoji);
+    // 即使这次事项最终没保存，图标也会留在候选列表里，下次仍可选。
+    await context.read<AppState>().noteEmojiUsed(emoji);
+  }
+
+  /// 长按自定义图标可以把它从候选列表里移除，不影响已经保存的事项。
+  Future<void> _removeCustomEmoji(String emoji) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('移除自定义图标？'),
+        content: Text('「$emoji」不再出现在候选里，已经用它的事项不受影响。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.ember),
+            child: const Text('移除'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await context.read<AppState>().removeCustomEmoji(emoji);
+    if (!mounted) return;
+    // 正在编辑的事项原本就用这个图标时，仍把它留在面板上（否则没法取消选中）。
+    if (_emoji == emoji && widget.item?.emoji != emoji) {
+      setState(() => _emoji = emojiChoices.first);
+    }
+    _toast('已移除 $emoji');
+  }
+
   Future<void> _addCategory() async {
-    final controller = TextEditingController(text: _category);
+    final state = context.read<AppState>();
+    // 每次打开都是全新的空输入框，不预填当前分类。
+    final controller = TextEditingController();
     final result = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -167,8 +262,12 @@ class _ItemEditPageState extends State<ItemEditPage> {
         ],
       ),
     );
+    controller.dispose();
+    if (!mounted) return;
     if (result == null || result.isEmpty) return;
     setState(() => _category = result);
+    // 即使这次事项最终没保存，自定义分类也会被记住，下次仍可选。
+    await state.noteCategoryUsed(result);
   }
 
   void _toast(String message) {
@@ -179,9 +278,24 @@ class _ItemEditPageState extends State<ItemEditPage> {
 
   @override
   Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final categoryCandidates = state.categoryCandidates;
+    // 兼容旧数据 / 导入数据里尚未进入候选列表的自定义分类。
     final categories = [
-      ...itemCategories,
-      if (!itemCategories.contains(_category)) _category,
+      ...categoryCandidates,
+      if (_category.trim().isNotEmpty &&
+          !categoryCandidates.contains(_category))
+        _category,
+    ];
+    final emojiCandidates = state.emojiCandidates;
+    // 兼容旧版本 / 导入数据里的图标：即使没记进自定义列表，也要能看见、能选中。
+    final itemEmoji = widget.item?.emoji;
+    final emojiOptions = [
+      ...emojiCandidates,
+      if (itemEmoji != null &&
+          itemEmoji.trim().isNotEmpty &&
+          !emojiCandidates.contains(itemEmoji))
+        itemEmoji,
     ];
 
     return Scaffold(
@@ -228,14 +342,32 @@ class _ItemEditPageState extends State<ItemEditPage> {
                   Expanded(
                     child: TextField(
                       controller: _nameController,
+                      focusNode: _nameFocus,
                       autofocus: !_isEditing,
                       textInputAction: TextInputAction.done,
                       style: const TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
                       ),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         hintText: '这件事叫什么？比如「理发」',
+                        suffixIcon: _nameController.text.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: '清空',
+                                iconSize: 18,
+                                visualDensity: VisualDensity.compact,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints.tightFor(
+                                  width: 36,
+                                  height: 36,
+                                ),
+                                icon: const Icon(
+                                  Icons.close_rounded,
+                                  color: AppColors.muted,
+                                ),
+                                onPressed: _clearName,
+                              ),
                       ),
                     ),
                   ),
@@ -250,9 +382,13 @@ class _ItemEditPageState extends State<ItemEditPage> {
                     _Label(text: '图标'),
                     const SizedBox(height: 10),
                     _EmojiPicker(
+                      candidates: emojiOptions,
+                      customEmojis: state.customEmojis.toSet(),
                       selected: _emoji,
                       color: _color,
-                      onSelected: (emoji) => setState(() => _emoji = emoji),
+                      onSelected: _chooseEmoji,
+                      onAdd: _addCustomEmoji,
+                      onRemove: _removeCustomEmoji,
                     ),
                     const SizedBox(height: 18),
                     const Divider(),
@@ -276,7 +412,7 @@ class _ItemEditPageState extends State<ItemEditPage> {
                           _ChoiceChip(
                             label: category,
                             selected: _category == category,
-                            onTap: () => setState(() => _category = category),
+                            onTap: () => _chooseCategory(category),
                           ),
                         _ChoiceChip(
                           label: '自定义',
@@ -469,44 +605,98 @@ class _Label extends StatelessWidget {
 
 class _EmojiPicker extends StatelessWidget {
   const _EmojiPicker({
+    required this.candidates,
+    required this.customEmojis,
     required this.selected,
     required this.color,
     required this.onSelected,
+    required this.onAdd,
+    required this.onRemove,
   });
 
+  final List<String> candidates;
+  final Set<String> customEmojis;
   final String selected;
   final Color color;
   final ValueChanged<String> onSelected;
+  final VoidCallback onAdd;
+  final ValueChanged<String> onRemove;
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
+    // 自定义图标排在最前，刚添加完就能立刻看见；内置图标保持原有顺序。
+    final custom = <String>[];
+    final builtIn = <String>[];
+    for (final emoji in candidates) {
+      (customEmojis.contains(emoji) ? custom : builtIn).add(emoji);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final emoji in emojiChoices)
-          GestureDetector(
-            onTap: () => onSelected(emoji),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 140),
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: emoji == selected
-                    ? color.withValues(alpha: 0.14)
-                    : AppColors.paper,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: emoji == selected
-                      ? color.withValues(alpha: 0.55)
-                      : AppColors.line.withValues(alpha: 0.6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final emoji in [...custom, ...builtIn]) _tile(emoji),
+            Tooltip(
+              message: '添加自定义图标',
+              child: GestureDetector(
+                onTap: onAdd,
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: AppColors.paper,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.line),
+                  ),
+                  alignment: Alignment.center,
+                  child: const Icon(
+                    Icons.add_rounded,
+                    size: 20,
+                    color: AppColors.inkSoft,
+                  ),
                 ),
               ),
-              alignment: Alignment.center,
-              child: Text(emoji, style: const TextStyle(fontSize: 20)),
             ),
-          ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          customEmojis.isEmpty
+              ? '点 + 可以添加一个自己的 emoji'
+              : '自定义图标排在最前，长按可移除；点 + 继续添加',
+          style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
+        ),
       ],
+    );
+  }
+
+  Widget _tile(String emoji) {
+    final removable = customEmojis.contains(emoji);
+    final isSelected = emoji == selected;
+    final tile = AnimatedContainer(
+      duration: const Duration(milliseconds: 140),
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: isSelected ? color.withValues(alpha: 0.14) : AppColors.paper,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isSelected
+              ? color.withValues(alpha: 0.55)
+              : AppColors.line.withValues(alpha: 0.6),
+        ),
+      ),
+      alignment: Alignment.center,
+      child: Text(emoji, style: const TextStyle(fontSize: 20)),
+    );
+    return GestureDetector(
+      onTap: () => onSelected(emoji),
+      onLongPress: removable ? () => onRemove(emoji) : null,
+      child: removable
+          ? Tooltip(message: '长按可移除', child: tile)
+          : tile,
     );
   }
 }
@@ -599,6 +789,122 @@ class _ChoiceChip extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 自定义图标输入弹窗：既能用系统 emoji 键盘 / 粘贴，也能直接点快捷候选。
+class _CustomEmojiDialog extends StatefulWidget {
+  const _CustomEmojiDialog();
+
+  @override
+  State<_CustomEmojiDialog> createState() => _CustomEmojiDialogState();
+}
+
+class _CustomEmojiDialogState extends State<_CustomEmojiDialog> {
+  final _controller = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final emoji = normalizeCustomEmoji(_controller.text);
+    if (emoji == null) {
+      setState(() => _error = '请只输入一个 emoji 图标');
+      return;
+    }
+    Navigator.of(context).pop(emoji);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final preview = normalizeCustomEmoji(_controller.text);
+    return AlertDialog(
+      title: const Text('添加自定义图标'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '用系统的 emoji 键盘输入，或粘贴一个 emoji。',
+              style: TextStyle(fontSize: 12.5, color: AppColors.inkSoft),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Container(
+                  width: 50,
+                  height: 50,
+                  decoration: BoxDecoration(
+                    color: AppColors.claySoft,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    preview ?? '❔',
+                    style: const TextStyle(fontSize: 26),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: _controller,
+                    autofocus: true,
+                    textInputAction: TextInputAction.done,
+                    // 同时刷新左侧预览，并清掉上次的错误提示。
+                    onChanged: (_) => setState(() => _error = null),
+                    onSubmitted: (_) => _submit(),
+                    decoration: InputDecoration(
+                      hintText: '例如 🎹',
+                      errorText: _error,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            const Text(
+              '也可以直接选一个：',
+              style: TextStyle(fontSize: 12.5, color: AppColors.inkSoft),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final emoji in customEmojiSuggestions)
+                  GestureDetector(
+                    onTap: () => Navigator.of(context).pop(emoji),
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: AppColors.card,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.line),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(emoji, style: const TextStyle(fontSize: 19)),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('取消'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('添加')),
+      ],
     );
   }
 }
