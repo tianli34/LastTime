@@ -2,10 +2,14 @@ import 'package:flutter/foundation.dart';
 
 import '../data/app_repository.dart';
 import '../data/data_transfer.dart';
+import '../data/presets.dart';
+import '../models/category_usage.dart';
+import '../models/emoji_usage.dart';
 import '../models/item.dart';
 import '../models/item_record.dart';
 import '../models/item_stats.dart';
 import '../utils/dates.dart';
+import '../utils/emoji_input.dart';
 
 class AppState extends ChangeNotifier {
   AppState(this._repository);
@@ -14,6 +18,8 @@ class AppState extends ChangeNotifier {
 
   final List<Item> _items = [];
   final Map<int, List<ItemRecord>> _recordsByItem = {};
+  final Map<String, CategoryUsage> _categoryUsage = {};
+  final Map<String, EmojiUsage> _emojiUsage = {};
   bool _ready = false;
   int _dataVersion = 0;
 
@@ -41,6 +47,79 @@ class AppState extends ChangeNotifier {
   List<Item> get archivedItems =>
       _items.where((item) => item.archived).toList(growable: false);
 
+  /// 可选分类：内置分类 + 曾经自定义过的分类 + 已有事项在用（含导入）的分类，
+  /// 按「最近选过 → 选得最多 → 内置顺序」排列。
+  List<String> get categoryCandidates {
+    return orderCategoryCandidates(
+      [
+        ...itemCategories,
+        ..._categoryUsage.keys,
+        for (final item in _items) item.category,
+      ],
+      _categoryUsage,
+      fixedOrder: itemCategories,
+    );
+  }
+
+  /// 用户主动选中某个分类时调用：立即上浮，并持久化到数据库。
+  Future<void> noteCategoryUsed(String name) async {
+    final category = name.trim();
+    if (category.isEmpty) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final current = _categoryUsage[category];
+    _categoryUsage[category] = (current ??
+            CategoryUsage(name: category, useCount: 0, lastUsedAt: 0))
+        .copyWith(
+      useCount: (current?.useCount ?? 0) + 1,
+      lastUsedAt: now,
+    );
+    _notify();
+    final saved = await _repository.bumpCategoryUsage(category);
+    _categoryUsage[category] = saved;
+    _notify();
+  }
+
+  /// 用户自己添加过的图标（不含内置图标），按「最近用过」排列。
+  List<String> get customEmojis {
+    final builtIn = emojiChoices.toSet();
+    return [
+      for (final emoji in orderCustomEmojis(_emojiUsage.values))
+        if (!builtIn.contains(emoji)) emoji,
+    ];
+  }
+
+  /// 图标面板候选：内置图标保持原有顺序，自定义图标排在其后。
+  List<String> get emojiCandidates => [
+        ...emojiChoices,
+        ...customEmojis,
+      ];
+
+  /// 用户添加 / 选中自定义图标时调用：立即出现在候选里，并持久化。
+  /// 内置图标不需要记录，它们本来就在面板上。
+  Future<void> noteEmojiUsed(String rawEmoji) async {
+    final emoji = rawEmoji.trim();
+    if (emoji.isEmpty || emojiChoices.contains(emoji)) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final current = _emojiUsage[emoji];
+    _emojiUsage[emoji] = (current ??
+            EmojiUsage(emoji: emoji, useCount: 0, lastUsedAt: 0))
+        .copyWith(
+      useCount: (current?.useCount ?? 0) + 1,
+      lastUsedAt: now,
+    );
+    _notify();
+    final saved = await _repository.bumpEmojiUsage(emoji);
+    _emojiUsage[emoji] = saved;
+    _notify();
+  }
+
+  /// 移除自定义图标候选；已经在用它的事项不受影响。
+  Future<void> removeCustomEmoji(String emoji) async {
+    if (_emojiUsage.remove(emoji) == null) return;
+    _notify();
+    await _repository.deleteEmojiUsage(emoji);
+  }
+
   Item? itemById(int id) {
     for (final item in _items) {
       if (item.id == id) return item;
@@ -51,7 +130,15 @@ class AppState extends ChangeNotifier {
   Future<void> load() async {
     final items = await _repository.loadItems();
     final records = await _repository.loadRecords();
+    final categoryUsage = await _repository.loadCategoryUsage();
+    final emojiUsage = await _repository.loadEmojiUsage();
 
+    _categoryUsage
+      ..clear()
+      ..addEntries(categoryUsage.map((entry) => MapEntry(entry.name, entry)));
+    _emojiUsage
+      ..clear()
+      ..addEntries(emojiUsage.map((entry) => MapEntry(entry.emoji, entry)));
     _items
       ..clear()
       ..addAll(items);
@@ -197,6 +284,15 @@ class AppState extends ChangeNotifier {
         existingByKey[_itemKey(item)] = item;
       }
       _sortItems();
+      // 备份里带过来的自定义图标也补进候选，换设备后仍可复用。
+      for (final emoji in {
+        for (final entry in pending) entry.item.emoji.trim(),
+      }) {
+        // 只把真正的 emoji 收进候选，避免导入文件里混入的文字污染图标面板。
+        if (normalizeCustomEmoji(emoji) != null) {
+          await noteEmojiUsed(emoji);
+        }
+      }
     }
 
     final seen = <String>{for (final record in allRecords) _recordKey(record)};
