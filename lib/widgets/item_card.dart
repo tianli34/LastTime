@@ -144,10 +144,10 @@ class _DayBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final days = stats.daysSince;
     final lastDate = stats.lastDate;
+    final started = days != null && lastDate != null;
     Widget value;
-    String? caption;
 
-    if (days == null || lastDate == null) {
+    if (!started) {
       value = const Text(
         '—',
         style: TextStyle(
@@ -157,7 +157,6 @@ class _DayBadge extends StatelessWidget {
           height: 1.1,
         ),
       );
-      caption = '还没开始';
     } else if (days == 0) {
       value = const Text(
         '今天',
@@ -168,7 +167,6 @@ class _DayBadge extends StatelessWidget {
           height: 1.4,
         ),
       );
-      caption = '刚刚记录';
     } else {
       value = Row(
         mainAxisSize: MainAxisSize.min,
@@ -196,7 +194,6 @@ class _DayBadge extends StatelessWidget {
           ),
         ],
       );
-      caption = null;
     }
 
     return SizedBox(
@@ -204,6 +201,17 @@ class _DayBadge extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
+          if (started) ...[
+            const Text(
+              '距上次',
+              style: TextStyle(
+                fontSize: 10.5,
+                height: 1,
+                color: AppColors.muted,
+              ),
+            ),
+            const SizedBox(height: 4),
+          ],
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 280),
             switchInCurve: Curves.easeOutCubic,
@@ -219,15 +227,13 @@ class _DayBadge extends StatelessWidget {
             ),
             child: value,
           ),
-          if (caption != null) ...[
-            const SizedBox(height: 3),
-            Text(
-              caption,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 10.5, color: AppColors.muted),
-            ),
-          ],
+          const SizedBox(height: 3),
+          Text(
+            lastDate == null ? '还没开始' : monthDay(lastDate),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 10.5, color: AppColors.muted),
+          ),
         ],
       ),
     );
