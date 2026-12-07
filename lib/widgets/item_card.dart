@@ -144,10 +144,11 @@ class _DayBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final days = stats.daysSince;
     final lastDate = stats.lastDate;
-    final started = days != null && lastDate != null;
+    // 「距上次：今天」读着别扭，只有真的隔了天数才标这句。
+    final showElapsedLabel = days != null && days > 0;
     Widget value;
 
-    if (!started) {
+    if (days == null || lastDate == null) {
       value = const Text(
         '—',
         style: TextStyle(
@@ -201,7 +202,7 @@ class _DayBadge extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          if (started) ...[
+          if (showElapsedLabel) ...[
             const Text(
               '距上次',
               style: TextStyle(
