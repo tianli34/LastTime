@@ -28,13 +28,11 @@ class ItemCard extends StatelessWidget {
 
   String get _meta {
     if (stats.count == 0) return '还没有记录过';
-    if (stats.count == 1 && item.expectedDays == null) {
+    if (stats.count == 1) {
       return '第一次记录 · 再记一次看节奏';
     }
     final parts = <String>[];
-    if (item.expectedDays != null) {
-      parts.add('期望 ${item.expectedDays} 天');
-    } else if (stats.averageInterval != null) {
+    if (stats.averageInterval != null) {
       parts.add('平均 ${stats.averageInterval!.round()} 天');
     }
     parts.add(stats.thisYearCount > 0 ? '今年 ${stats.thisYearCount} 次' : '共 ${stats.count} 次');
@@ -73,7 +71,7 @@ class ItemCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        '${item.category} · $_meta',
+                        _meta,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -103,7 +101,7 @@ class ItemCard extends StatelessWidget {
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
-                    '预计 ${monthDay(stats.nextDate!)} · '
+                    '预计下次 ${monthDay(stats.nextDate!)} · '
                     '${predictionHint(stats.dueInDays!)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -147,7 +145,7 @@ class _DayBadge extends StatelessWidget {
     final days = stats.daysSince;
     final lastDate = stats.lastDate;
     Widget value;
-    String caption;
+    String? caption;
 
     if (days == null || lastDate == null) {
       value = const Text(
@@ -198,7 +196,7 @@ class _DayBadge extends StatelessWidget {
           ),
         ],
       );
-      caption = monthDay(lastDate);
+      caption = null;
     }
 
     return SizedBox(
@@ -221,13 +219,15 @@ class _DayBadge extends StatelessWidget {
             ),
             child: value,
           ),
-          const SizedBox(height: 3),
-          Text(
-            caption,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 10.5, color: AppColors.muted),
-          ),
+          if (caption != null) ...[
+            const SizedBox(height: 3),
+            Text(
+              caption,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 10.5, color: AppColors.muted),
+            ),
+          ],
         ],
       ),
     );
