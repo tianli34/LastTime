@@ -23,11 +23,7 @@ class EmojiUsage {
   }
 
   Map<String, Object?> toMap() {
-    return {
-      'emoji': emoji,
-      'use_count': useCount,
-      'last_used_at': lastUsedAt,
-    };
+    return {'emoji': emoji, 'use_count': useCount, 'last_used_at': lastUsedAt};
   }
 
   factory EmojiUsage.fromMap(Map<String, Object?> map) {
@@ -41,7 +37,9 @@ class EmojiUsage {
 
 /// 自定义图标按「最近用过 → 用得最多」排列，内置图标的顺序由调用方保持不变。
 List<String> orderCustomEmojis(Iterable<EmojiUsage> usage) {
-  final entries = usage.where((entry) => entry.emoji.trim().isNotEmpty).toList();
+  final entries = usage
+      .where((entry) => entry.emoji.trim().isNotEmpty)
+      .toList();
   entries.sort((a, b) {
     final byRecent = b.lastUsedAt.compareTo(a.lastUsedAt);
     if (byRecent != 0) return byRecent;
@@ -50,4 +48,21 @@ List<String> orderCustomEmojis(Iterable<EmojiUsage> usage) {
     return a.emoji.compareTo(b.emoji);
   });
   return [for (final entry in entries) entry.emoji];
+}
+
+/// 图标面板实际要展示的候选：内置图标保持原有顺序，自定义图标接在后面，
+/// 已被用户移除（[hidden]）的不再出现，重复项只留第一次出现的那个。
+List<String> visibleEmojiCandidates({
+  required Iterable<String> builtIn,
+  required Iterable<String> custom,
+  required Set<String> hidden,
+}) {
+  final seen = <String>{};
+  final result = <String>[];
+  for (final emoji in [...builtIn, ...custom]) {
+    final text = emoji.trim();
+    if (text.isEmpty || hidden.contains(text) || !seen.add(text)) continue;
+    result.add(text);
+  }
+  return result;
 }

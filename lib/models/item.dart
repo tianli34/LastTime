@@ -23,6 +23,9 @@ class Item {
   final bool archived;
   final DateTime createdAt;
 
+  /// 空字符串表示「不设图标」，界面会退化成只显示颜色。
+  bool get hasEmoji => emoji.trim().isNotEmpty;
+
   static const Object _unset = Object();
 
   Item copyWith({

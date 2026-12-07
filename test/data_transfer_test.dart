@@ -110,4 +110,26 @@ void main() {
       ),
     );
   });
+
+  test('JSON 备份里不设图标的事项导入后仍然不带图标', () {
+    final text = DataTransfer.encodeJson([
+      Item(
+        id: 3,
+        name: '随手记一下',
+        emoji: '',
+        colorValue: 0xFFC2704F,
+        category: '其他',
+        createdAt: DateTime(2026, 3, 1),
+      ),
+    ], const []);
+    final item = DataTransfer.parse(text).items.single.item;
+    expect(item.emoji, '');
+    expect(item.hasEmoji, isFalse);
+  });
+
+  test('老备份里整条没有 emoji 字段时给个兜底图标', () {
+    const json = '{"version": 1, "items": [{"name": "理发", "category": "其他"}]}';
+    final item = DataTransfer.parse(json).items.single.item;
+    expect(item.emoji, '📌');
+  });
 }

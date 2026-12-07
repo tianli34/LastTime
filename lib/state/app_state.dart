@@ -20,6 +20,7 @@ class AppState extends ChangeNotifier {
   final Map<int, List<ItemRecord>> _recordsByItem = {};
   final Map<String, CategoryUsage> _categoryUsage = {};
   final Map<String, EmojiUsage> _emojiUsage = {};
+  final Set<String> _hiddenEmojis = {};
   bool _ready = false;
   int _dataVersion = 0;
 
@@ -67,12 +68,9 @@ class AppState extends ChangeNotifier {
     if (category.isEmpty) return;
     final now = DateTime.now().millisecondsSinceEpoch;
     final current = _categoryUsage[category];
-    _categoryUsage[category] = (current ??
-            CategoryUsage(name: category, useCount: 0, lastUsedAt: 0))
-        .copyWith(
-      useCount: (current?.useCount ?? 0) + 1,
-      lastUsedAt: now,
-    );
+    _categoryUsage[category] =
+        (current ?? CategoryUsage(name: category, useCount: 0, lastUsedAt: 0))
+            .copyWith(useCount: (current?.useCount ?? 0) + 1, lastUsedAt: now);
     _notify();
     final saved = await _repository.bumpCategoryUsage(category);
     _categoryUsage[category] = saved;
@@ -88,36 +86,62 @@ class AppState extends ChangeNotifier {
     ];
   }
 
-  /// 图标面板候选：内置图标保持原有顺序，自定义图标排在其后。
-  List<String> get emojiCandidates => [
-        ...emojiChoices,
-        ...customEmojis,
-      ];
+  /// 被用户从候选面板移除的内置图标，按字母序稳定排列。
+  List<String> get hiddenEmojis => _hiddenEmojis.toList()..sort();
 
-  /// 用户添加 / 选中自定义图标时调用：立即出现在候选里，并持久化。
-  /// 内置图标不需要记录，它们本来就在面板上。
+  bool get hasHiddenEmojis => _hiddenEmojis.isNotEmpty;
+
+  /// 图标面板候选：内置图标保持原有顺序，自定义图标排在其后，已移除的不出现。
+  List<String> get emojiCandidates => visibleEmojiCandidates(
+    builtIn: emojiChoices,
+    custom: customEmojis,
+    hidden: _hiddenEmojis,
+  );
+
+  /// 用户添加 / 选中图标时调用：立即出现在候选里，并持久化。
+  /// 内置图标本来就在面板上，只需要处理「曾经被移除、现在又用了」的情况。
   Future<void> noteEmojiUsed(String rawEmoji) async {
     final emoji = rawEmoji.trim();
-    if (emoji.isEmpty || emojiChoices.contains(emoji)) return;
+    if (emoji.isEmpty) return;
+    if (emojiChoices.contains(emoji)) {
+      if (!_hiddenEmojis.remove(emoji)) return;
+      _notify();
+      await _repository.removeHiddenEmoji(emoji);
+      return;
+    }
     final now = DateTime.now().millisecondsSinceEpoch;
     final current = _emojiUsage[emoji];
-    _emojiUsage[emoji] = (current ??
-            EmojiUsage(emoji: emoji, useCount: 0, lastUsedAt: 0))
-        .copyWith(
-      useCount: (current?.useCount ?? 0) + 1,
-      lastUsedAt: now,
-    );
+    _emojiUsage[emoji] =
+        (current ?? EmojiUsage(emoji: emoji, useCount: 0, lastUsedAt: 0))
+            .copyWith(useCount: (current?.useCount ?? 0) + 1, lastUsedAt: now);
     _notify();
     final saved = await _repository.bumpEmojiUsage(emoji);
     _emojiUsage[emoji] = saved;
     _notify();
   }
 
-  /// 移除自定义图标候选；已经在用它的事项不受影响。
-  Future<void> removeCustomEmoji(String emoji) async {
-    if (_emojiUsage.remove(emoji) == null) return;
+  /// 移除图标候选：自定义图标直接删记录，内置图标记进隐藏表。
+  /// 已经在用它的事项不受影响。
+  Future<void> removeEmoji(String emoji) async {
+    final text = emoji.trim();
+    if (text.isEmpty) return;
+    if (emojiChoices.contains(text)) {
+      if (!_hiddenEmojis.add(text)) return;
+      _notify();
+      await _repository.addHiddenEmoji(text);
+      return;
+    }
+    if (_emojiUsage.remove(text) == null) return;
     _notify();
-    await _repository.deleteEmojiUsage(emoji);
+    await _repository.deleteEmojiUsage(text);
+  }
+
+  /// 找回被移除的内置图标（自定义图标删掉就是删掉了，不在此列）。
+  Future<void> restoreHiddenEmojis() async {
+    if (_hiddenEmojis.isEmpty) return;
+    _hiddenEmojis.clear();
+    _notify();
+    await _repository.clearHiddenEmojis();
   }
 
   Item? itemById(int id) {
@@ -132,6 +156,7 @@ class AppState extends ChangeNotifier {
     final records = await _repository.loadRecords();
     final categoryUsage = await _repository.loadCategoryUsage();
     final emojiUsage = await _repository.loadEmojiUsage();
+    final hiddenEmojis = await _repository.loadHiddenEmojis();
 
     _categoryUsage
       ..clear()
@@ -139,6 +164,9 @@ class AppState extends ChangeNotifier {
     _emojiUsage
       ..clear()
       ..addEntries(emojiUsage.map((entry) => MapEntry(entry.emoji, entry)));
+    _hiddenEmojis
+      ..clear()
+      ..addAll(hiddenEmojis);
     _items
       ..clear()
       ..addAll(items);
@@ -221,11 +249,7 @@ class AppState extends ChangeNotifier {
   Future<ItemRecord> quickRecord(Item item, {DateTime? date}) {
     final now = DateTime.now();
     return addRecord(
-      ItemRecord(
-        itemId: item.id!,
-        date: dateOnly(date ?? now),
-        createdAt: now,
-      ),
+      ItemRecord(itemId: item.id!, date: dateOnly(date ?? now), createdAt: now),
     );
   }
 

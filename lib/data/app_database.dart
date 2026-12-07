@@ -21,11 +21,19 @@ class AppDatabase {
     )
   ''';
 
+  /// 被用户从候选面板里移除的内置图标。自定义图标直接删 emoji_usage 记录，
+  /// 内置图标写在这里隐藏，想找回时清空这张表即可。
+  static const _createHiddenEmojiTable = '''
+    CREATE TABLE IF NOT EXISTS hidden_emoji (
+      emoji TEXT PRIMARY KEY
+    )
+  ''';
+
   static Future<Database> open() {
     return platformDatabaseFactory.openDatabase(
       _fileName,
       options: OpenDatabaseOptions(
-        version: 3,
+        version: 4,
         onConfigure: (db) async {
           await db.execute('PRAGMA foreign_keys = ON');
         },
@@ -62,6 +70,7 @@ class AppDatabase {
           );
           await db.execute(_createCategoryUsageTable);
           await db.execute(_createEmojiUsageTable);
+          await db.execute(_createHiddenEmojiTable);
         },
         onUpgrade: (db, oldVersion, newVersion) async {
           // v1 的数据库没有分类使用记录表，老数据里的自定义分类
@@ -73,6 +82,11 @@ class AppDatabase {
           // 编辑该事项时会由页面补进候选列表，同样无需回填。
           if (oldVersion < 3) {
             await db.execute(_createEmojiUsageTable);
+          }
+          // v4 之前图标面板只能移除自定义图标；内置图标的移除记录放在这里，
+          // 老数据没有隐藏过任何内置图标，空表即可。
+          if (oldVersion < 4) {
+            await db.execute(_createHiddenEmojiTable);
           }
         },
       ),

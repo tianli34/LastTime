@@ -121,11 +121,7 @@ class AppRepository {
         whereArgs: [name],
       );
       if (rows.isEmpty) {
-        final created = CategoryUsage(
-          name: name,
-          useCount: 1,
-          lastUsedAt: now,
-        );
+        final created = CategoryUsage(name: name, useCount: 1, lastUsedAt: now);
         await txn.insert(
           'category_usage',
           created.toMap(),
@@ -163,11 +159,7 @@ class AppRepository {
         whereArgs: [emoji],
       );
       if (rows.isEmpty) {
-        final created = EmojiUsage(
-          emoji: emoji,
-          useCount: 1,
-          lastUsedAt: now,
-        );
+        final created = EmojiUsage(emoji: emoji, useCount: 1, lastUsedAt: now);
         await txn.insert(
           'emoji_usage',
           created.toMap(),
@@ -193,5 +185,26 @@ class AppRepository {
   /// 移除自定义图标候选；已使用它的事项不受影响。
   Future<void> deleteEmojiUsage(String emoji) async {
     await _db.delete('emoji_usage', where: 'emoji = ?', whereArgs: [emoji]);
+  }
+
+  /// 被用户移除的内置图标。
+  Future<List<String>> loadHiddenEmojis() async {
+    final rows = await _db.query('hidden_emoji');
+    return [for (final row in rows) row['emoji'] as String];
+  }
+
+  Future<void> addHiddenEmoji(String emoji) async {
+    await _db.insert('hidden_emoji', {
+      'emoji': emoji,
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
+  }
+
+  Future<void> removeHiddenEmoji(String emoji) async {
+    await _db.delete('hidden_emoji', where: 'emoji = ?', whereArgs: [emoji]);
+  }
+
+  /// 恢复默认图标：清掉全部隐藏记录。
+  Future<void> clearHiddenEmojis() async {
+    await _db.delete('hidden_emoji');
   }
 }

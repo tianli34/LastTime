@@ -129,4 +129,31 @@ void main() {
     expect(usage.copyWith(useCount: 4).useCount, 4);
     expect(EmojiUsage.fromMap(const {'emoji': '🧋'}).useCount, 0);
   });
+
+  test('候选面板去掉已移除的图标，内置在前、自定义在后且不重复', () {
+    expect(
+      visibleEmojiCandidates(
+        builtIn: const ['💇', '🦷', '✈️'],
+        custom: const ['🎹', '💇', '🧋'],
+        hidden: const {'🦷'},
+      ),
+      ['💇', '✈️', '🎹', '🧋'],
+    );
+    expect(
+      visibleEmojiCandidates(
+        builtIn: const ['💇'],
+        custom: const [],
+        hidden: const {'💇'},
+      ),
+      isEmpty,
+    );
+    expect(
+      visibleEmojiCandidates(
+        builtIn: const ['💇', ' '],
+        custom: const [''],
+        hidden: const {},
+      ),
+      ['💇'],
+    );
+  });
 }

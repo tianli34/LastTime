@@ -200,17 +200,14 @@ class DataTransfer {
           key: key,
           item: Item(
             name: name,
-            emoji: _textOrNull(map['emoji']) ?? '📌',
+            emoji: _importEmoji(map['emoji']),
             colorValue: _intOrNull(map['color']) ?? _fallbackColor(name),
             category: category,
             expectedDays: _positiveInt(map['expected_days']),
             showStatus: _bool(map['show_status'], fallback: true),
             reminderOn: _bool(map['reminder_on'], fallback: false),
             archived: _bool(map['archived'], fallback: false),
-            createdAt: _dateTime(
-              map['created_at'],
-              fallback: DateTime.now(),
-            ),
+            createdAt: _dateTime(map['created_at'], fallback: DateTime.now()),
           ),
         ),
       );
@@ -298,7 +295,9 @@ class DataTransfer {
       if (name.isEmpty || date == null) {
         throw DataTransferException('第 ${index + 1} 行缺少事项名称或日期不正确');
       }
-      final category = cell(categoryColumn).isEmpty ? '其他' : cell(categoryColumn);
+      final category = cell(categoryColumn).isEmpty
+          ? '其他'
+          : cell(categoryColumn);
       final key = 'csv:${name.toLowerCase()}|${category.toLowerCase()}';
       final emoji = cell(emojiColumn);
       final createdAt = _tryParseDateTime(cell(createdColumn)) ?? date;
@@ -412,6 +411,13 @@ class DataTransfer {
     return text.isEmpty ? null : text;
   }
 
+  /// 备份里写明了 emoji 字段就照原样用，空字符串代表「这件事不设图标」；
+  /// 只有整条记录缺失该字段时才给个兜底图标，避免老备份里的事项没图标可显示。
+  static String _importEmoji(Object? value) {
+    if (value is String) return value.trim();
+    return '📌';
+  }
+
   static double? _doubleOrNull(Object? value) {
     if (value is num) return value.toDouble();
     if (value is String) {
@@ -505,8 +511,7 @@ class _CsvItemDraft {
     return Item(
       name: name,
       emoji: emoji.isNotEmpty ? emoji : (preset?.emoji ?? '📌'),
-      colorValue: preset?.color.toARGB32() ??
-          DataTransfer._fallbackColor(name),
+      colorValue: preset?.color.toARGB32() ?? DataTransfer._fallbackColor(name),
       category: category,
       expectedDays: preset?.expectedDays,
       createdAt: createdAt,
