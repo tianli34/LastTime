@@ -76,7 +76,7 @@ class _HomePageState extends State<HomePage> {
                       delegate: SliverChildBuilderDelegate(
                         (context, index) => Padding(
                           padding: const EdgeInsets.only(bottom: 12),
-                          child: _buildDismissible(items[index]),
+                          child: _buildItem(items[index]),
                         ),
                         childCount: items.length,
                       ),
@@ -172,7 +172,7 @@ class _HomePageState extends State<HomePage> {
             delegate: SliverChildBuilderDelegate(
               (context, index) => Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: _buildDismissible(groups[category]![index]),
+                child: _buildItem(groups[category]![index]),
               ),
               childCount: groups[category]!.length,
             ),
@@ -182,47 +182,15 @@ class _HomePageState extends State<HomePage> {
     ];
   }
 
-  Widget _buildDismissible(Item item) {
+  Widget _buildItem(Item item) {
     final state = context.read<AppState>();
     final stats = state.statsFor(item);
-    return Dismissible(
-      key: ValueKey('item-${item.id}'),
-      direction: DismissDirection.endToStart,
-      background: const SizedBox.shrink(),
-      secondaryBackground: Container(
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 26),
-        decoration: BoxDecoration(
-          color: AppColors.clay,
-          borderRadius: BorderRadius.circular(22),
-        ),
-        child: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.check_rounded, color: Colors.white, size: 20),
-            SizedBox(width: 6),
-            Text(
-              '记录今天',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      ),
-      confirmDismiss: (_) async {
-        await _quickRecord(item);
-        return false;
-      },
-      child: ItemCard(
-        item: item,
-        stats: stats,
-        onTap: () => _openDetail(item),
-        onLongPress: () => _openRecordForm(item),
-        onQuickRecord: () => _quickRecord(item),
-      ),
+    return ItemCard(
+      item: item,
+      stats: stats,
+      onTap: () => _openDetail(item),
+      onLongPress: () => _openRecordForm(item),
+      onQuickRecord: () => _quickRecord(item),
     );
   }
 
