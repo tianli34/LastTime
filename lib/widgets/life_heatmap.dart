@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../theme/app_colors.dart';
 import '../utils/dates.dart';
 
@@ -20,10 +21,10 @@ class LifeHeatmap extends StatelessWidget {
   static const _gap = 2.0;
   static const _rowGap = 3.0;
   static const _monthLabelHeight = 16.0;
-  static const _weekdayLabels = ['一', '', '三', '', '五', '', '日'];
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final firstDay = DateTime(year, 1, 1);
     final lastDay = DateTime(year, 12, 31);
     final gridStart = addDays(firstDay, -(firstDay.weekday - 1));
@@ -59,10 +60,13 @@ class LifeHeatmap extends StatelessWidget {
                           SizedBox(
                             width: 16,
                             height: cell + (index == 6 ? 0 : _rowGap),
-                            child: _weekdayLabels[index].isEmpty
+                            // 隔行标注，不然太挤。
+                            child: index.isOdd
                                 ? null
                                 : Text(
-                                    _weekdayLabels[index],
+                                    l10n.weekdayNarrow(
+                                      addDays(gridStart, index),
+                                    ),
                                     style: const TextStyle(
                                       fontSize: 8.5,
                                       height: 1,
@@ -87,7 +91,7 @@ class LifeHeatmap extends StatelessWidget {
                                 left: entry.key * (cell + _gap),
                                 top: 0,
                                 child: Text(
-                                  '${entry.value}月',
+                                  l10n.monthShort(DateTime(year, entry.value)),
                                   style: const TextStyle(
                                     fontSize: 8.5,
                                     height: 1.2,
@@ -125,9 +129,9 @@ class LifeHeatmap extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                const Text(
-                  '少',
-                  style: TextStyle(fontSize: 9.5, color: AppColors.muted),
+                Text(
+                  l10n.heatmapLess,
+                  style: const TextStyle(fontSize: 9.5, color: AppColors.muted),
                 ),
                 const SizedBox(width: 6),
                 for (final level in const [0.0, 0.25, 0.45, 0.7, 1.0])
@@ -143,9 +147,9 @@ class LifeHeatmap extends StatelessWidget {
                     ),
                   ),
                 const SizedBox(width: 3),
-                const Text(
-                  '多',
-                  style: TextStyle(fontSize: 9.5, color: AppColors.muted),
+                Text(
+                  l10n.heatmapMore,
+                  style: const TextStyle(fontSize: 9.5, color: AppColors.muted),
                 ),
               ],
             ),

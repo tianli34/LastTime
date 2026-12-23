@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/presets.dart';
+import '../l10n/l10n.dart';
 import '../models/item.dart';
 import '../state/app_state.dart';
 import '../theme/app_colors.dart';
@@ -88,7 +89,7 @@ class _ItemEditPageState extends State<ItemEditPage> {
     if (_saving) return;
     final name = _nameController.text.trim();
     if (name.isEmpty) {
-      _toast('给这件事起个名字吧');
+      _toast(context.l10n.nameRequired);
       return;
     }
     final expectedText = _expectedController.text.trim();
@@ -96,7 +97,7 @@ class _ItemEditPageState extends State<ItemEditPage> {
     if (expectedText.isNotEmpty) {
       final parsed = int.tryParse(expectedText);
       if (parsed == null || parsed < 1 || parsed > 3650) {
-        _toast('期望间隔请填 1–3650 之间的整数');
+        _toast(context.l10n.expectedDaysInvalid);
         return;
       }
       expectedDays = parsed;
@@ -148,17 +149,17 @@ class _ItemEditPageState extends State<ItemEditPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('删除这件事？'),
-        content: Text('「${item.name}」和它的全部记录都会被删除，无法恢复。'),
+        title: Text(context.l10n.deleteItemTitle),
+        content: Text(context.l10n.deleteItemBody(item.name)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
+            child: Text(context.l10n.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: TextButton.styleFrom(foregroundColor: AppColors.ember),
-            child: const Text('删除'),
+            child: Text(context.l10n.delete),
           ),
         ],
       ),
@@ -187,6 +188,7 @@ class _ItemEditPageState extends State<ItemEditPage> {
     setState(() {
       _emoji = emoji;
       final suggestion = nameForEmojiSelection(
+        context.l10n,
         emoji: emoji,
         currentName: _nameController.text,
         autoFilledName: _nameFromEmoji,
@@ -222,7 +224,7 @@ class _ItemEditPageState extends State<ItemEditPage> {
   Future<void> _restoreEmojis() async {
     await context.read<AppState>().restoreHiddenEmojis();
     if (!mounted) return;
-    _toast('默认图标已恢复');
+    _toast(context.l10n.defaultIconsRestored);
   }
 
   /// 长按图标可以把它从候选列表里移除，不影响已经保存的事项。
@@ -232,22 +234,21 @@ class _ItemEditPageState extends State<ItemEditPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('移除这个图标？'),
+        title: Text(context.l10n.removeIconTitle),
         content: Text(
           builtIn
-              ? '「$emoji」不再出现在候选里，已经用它的事项不受影响；'
-                    '之后可以点「恢复默认图标」找回。'
-              : '「$emoji」不再出现在候选里，已经用它的事项不受影响。',
+              ? context.l10n.removeBuiltInIconBody(emoji)
+              : context.l10n.removeCustomIconBody(emoji),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
+            child: Text(context.l10n.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: TextButton.styleFrom(foregroundColor: AppColors.ember),
-            child: const Text('移除'),
+            child: Text(context.l10n.remove),
           ),
         ],
       ),
@@ -259,7 +260,7 @@ class _ItemEditPageState extends State<ItemEditPage> {
     if (_emoji == emoji && widget.item?.emoji != emoji) {
       setState(() => _emoji = '');
     }
-    _toast('已移除 $emoji');
+    _toast(context.l10n.iconRemoved(emoji));
   }
 
   Future<void> _addCategory() async {
@@ -269,23 +270,25 @@ class _ItemEditPageState extends State<ItemEditPage> {
     final result = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('自定义分类'),
+        title: Text(context.l10n.customCategory),
         content: TextField(
           controller: controller,
           autofocus: true,
-          maxLength: 8,
-          decoration: const InputDecoration(hintText: '例如：毛孩子'),
+          maxLength: 20,
+          decoration: InputDecoration(
+            hintText: context.l10n.customCategoryHint,
+          ),
           onSubmitted: (value) => Navigator.of(dialogContext).pop(value.trim()),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('取消'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () =>
                 Navigator.of(dialogContext).pop(controller.text.trim()),
-            child: const Text('确定'),
+            child: Text(context.l10n.confirm),
           ),
         ],
       ),
@@ -293,9 +296,11 @@ class _ItemEditPageState extends State<ItemEditPage> {
     controller.dispose();
     if (!mounted) return;
     if (result == null || result.isEmpty) return;
-    setState(() => _category = result);
+    // 手输的如果就是某个内置分类，直接选中它，免得多出一个同名分类。
+    final category = categoryFromLabel(result);
+    setState(() => _category = category);
     // 即使这次事项最终没保存，自定义分类也会被记住，下次仍可选。
-    await state.noteCategoryUsed(result);
+    await state.noteCategoryUsed(category);
   }
 
   void _toast(String message) {
@@ -328,7 +333,7 @@ class _ItemEditPageState extends State<ItemEditPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isEditing ? '编辑事项' : '新建事项'),
+        title: Text(_isEditing ? context.l10n.editItem : context.l10n.newItem),
         actions: [
           if (_isEditing)
             PopupMenuButton<String>(
@@ -340,11 +345,18 @@ class _ItemEditPageState extends State<ItemEditPage> {
               itemBuilder: (context) => [
                 PopupMenuItem(
                   value: 'archive',
-                  child: Text(widget.item!.archived ? '恢复事项' : '归档事项'),
+                  child: Text(
+                    widget.item!.archived
+                        ? context.l10n.restoreItem
+                        : context.l10n.archiveItem,
+                  ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'delete',
-                  child: Text('删除事项', style: TextStyle(color: AppColors.ember)),
+                  child: Text(
+                    context.l10n.deleteItem,
+                    style: const TextStyle(color: AppColors.ember),
+                  ),
                 ),
               ],
             ),
@@ -378,11 +390,11 @@ class _ItemEditPageState extends State<ItemEditPage> {
                         fontWeight: FontWeight.w700,
                       ),
                       decoration: InputDecoration(
-                        hintText: '这件事叫什么？比如「理发」',
+                        hintText: context.l10n.itemNameHint,
                         suffixIcon: _nameController.text.isEmpty
                             ? null
                             : IconButton(
-                                tooltip: '清空',
+                                tooltip: context.l10n.clear,
                                 iconSize: 18,
                                 visualDensity: VisualDensity.compact,
                                 padding: EdgeInsets.zero,
@@ -409,7 +421,7 @@ class _ItemEditPageState extends State<ItemEditPage> {
                   children: [
                     Row(
                       children: [
-                        const Expanded(child: _Label(text: '图标')),
+                        Expanded(child: _Label(text: context.l10n.icon)),
                         if (state.hasHiddenEmojis)
                           TextButton(
                             onPressed: _restoreEmojis,
@@ -422,9 +434,9 @@ class _ItemEditPageState extends State<ItemEditPage> {
                               minimumSize: const Size(0, 30),
                               foregroundColor: AppColors.inkSoft,
                             ),
-                            child: const Text(
-                              '恢复默认图标',
-                              style: TextStyle(fontSize: 12),
+                            child: Text(
+                              context.l10n.restoreDefaultIcons,
+                              style: const TextStyle(fontSize: 12),
                             ),
                           ),
                       ],
@@ -443,7 +455,7 @@ class _ItemEditPageState extends State<ItemEditPage> {
                     const SizedBox(height: 18),
                     const Divider(),
                     const SizedBox(height: 16),
-                    _Label(text: '颜色'),
+                    _Label(text: context.l10n.color),
                     const SizedBox(height: 12),
                     _ColorPicker(
                       selected: _color,
@@ -452,7 +464,7 @@ class _ItemEditPageState extends State<ItemEditPage> {
                     const SizedBox(height: 18),
                     const Divider(),
                     const SizedBox(height: 16),
-                    _Label(text: '分类'),
+                    _Label(text: context.l10n.category),
                     const SizedBox(height: 12),
                     Wrap(
                       spacing: 8,
@@ -460,12 +472,12 @@ class _ItemEditPageState extends State<ItemEditPage> {
                       children: [
                         for (final category in categories)
                           _ChoiceChip(
-                            label: category,
+                            label: categoryLabel(context.l10n, category),
                             selected: _category == category,
                             onTap: () => _chooseCategory(category),
                           ),
                         _ChoiceChip(
-                          label: '自定义',
+                          label: context.l10n.custom,
                           selected: false,
                           icon: Icons.add_rounded,
                           onTap: _addCategory,
@@ -484,21 +496,21 @@ class _ItemEditPageState extends State<ItemEditPage> {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '期望间隔',
-                                style: TextStyle(
+                                context.l10n.expectedInterval,
+                                style: const TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              SizedBox(height: 4),
+                              const SizedBox(height: 4),
                               Text(
-                                '用来判断节奏，不是硬性提醒',
-                                style: TextStyle(
+                                context.l10n.expectedIntervalBody,
+                                style: const TextStyle(
                                   fontSize: 11.5,
                                   color: AppColors.muted,
                                 ),
@@ -512,10 +524,12 @@ class _ItemEditPageState extends State<ItemEditPage> {
                             controller: _expectedController,
                             keyboardType: TextInputType.number,
                             textAlign: TextAlign.center,
-                            decoration: const InputDecoration(
-                              hintText: '可选',
-                              suffixText: '天',
-                              contentPadding: EdgeInsets.symmetric(
+                            decoration: InputDecoration(
+                              hintText: context.l10n.optional,
+                              suffixText: context.l10n.daysUnit(
+                                int.tryParse(_expectedController.text) ?? 0,
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 10,
                                 vertical: 12,
                               ),
@@ -531,7 +545,7 @@ class _ItemEditPageState extends State<ItemEditPage> {
                       children: [
                         for (final days in const [7, 14, 30, 90, 180, 365])
                           _ChoiceChip(
-                            label: '$days 天',
+                            label: context.l10n.daysCount(days),
                             selected: _expectedController.text == '$days',
                             onTap: () {
                               setState(() {
@@ -547,21 +561,21 @@ class _ItemEditPageState extends State<ItemEditPage> {
                     const Divider(height: 30),
                     Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '显示节奏颜色',
-                                style: TextStyle(
+                                context.l10n.showRhythmColor,
+                                style: const TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              SizedBox(height: 4),
+                              const SizedBox(height: 4),
                               Text(
-                                '关掉后只记录，不给这件事上色',
-                                style: TextStyle(
+                                context.l10n.showRhythmColorBody,
+                                style: const TextStyle(
                                   fontSize: 11.5,
                                   color: AppColors.muted,
                                 ),
@@ -585,7 +599,7 @@ class _ItemEditPageState extends State<ItemEditPage> {
                   child: TextButton.icon(
                     onPressed: _delete,
                     icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                    label: const Text('删除这件事'),
+                    label: Text(context.l10n.deleteThisItem),
                     style: TextButton.styleFrom(
                       foregroundColor: AppColors.ember,
                     ),
@@ -622,7 +636,7 @@ class _ItemEditPageState extends State<ItemEditPage> {
                               color: AppColors.paper,
                             ),
                           )
-                        : const Text('保存'),
+                        : Text(context.l10n.save),
                   ),
                 ),
               ),
@@ -689,10 +703,11 @@ class _EmojiPicker extends StatelessWidget {
           spacing: 6,
           runSpacing: 6,
           children: [
-            for (final emoji in [...custom, ...builtIn]) _tile(emoji),
-            _noIconTile(),
+            for (final emoji in [...custom, ...builtIn])
+              _tile(context.l10n, emoji),
+            _noIconTile(context.l10n),
             Tooltip(
-              message: '添加自定义图标',
+              message: context.l10n.addCustomIcon,
               child: GestureDetector(
                 onTap: onAdd,
                 child: Container(
@@ -715,19 +730,19 @@ class _EmojiPicker extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 8),
-        const Text(
-          '长按图标可移除（内置图标移除后能找回）；再点一次已选的图标就不使用图标',
-          style: TextStyle(fontSize: 11.5, color: AppColors.muted),
+        Text(
+          context.l10n.iconPickerHint,
+          style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
         ),
       ],
     );
   }
 
   /// 「不使用图标」：摆在候选末尾，尺寸和选中态都跟 emoji 一致。
-  Widget _noIconTile() {
+  Widget _noIconTile(AppLocalizations l10n) {
     final isSelected = selected.trim().isEmpty;
     return Tooltip(
-      message: '不使用图标',
+      message: l10n.noIcon,
       child: GestureDetector(
         onTap: onClear,
         child: AnimatedContainer(
@@ -754,7 +769,7 @@ class _EmojiPicker extends StatelessWidget {
     );
   }
 
-  Widget _tile(String emoji) {
+  Widget _tile(AppLocalizations l10n, String emoji) {
     final isSelected = emoji == selected;
     final tile = AnimatedContainer(
       duration: const Duration(milliseconds: 140),
@@ -775,7 +790,7 @@ class _EmojiPicker extends StatelessWidget {
     return GestureDetector(
       onTap: () => onSelected(emoji),
       onLongPress: () => onRemove(emoji),
-      child: Tooltip(message: '长按可移除', child: tile),
+      child: Tooltip(message: l10n.longPressToRemove, child: tile),
     );
   }
 }
@@ -897,7 +912,7 @@ class _CustomEmojiDialogState extends State<_CustomEmojiDialog> {
   void _submit() {
     final emoji = normalizeCustomEmoji(_controller.text);
     if (emoji == null) {
-      setState(() => _error = '请只输入一个 emoji 图标');
+      setState(() => _error = context.l10n.customIconInvalid);
       return;
     }
     Navigator.of(context).pop(emoji);
@@ -907,15 +922,15 @@ class _CustomEmojiDialogState extends State<_CustomEmojiDialog> {
   Widget build(BuildContext context) {
     final preview = normalizeCustomEmoji(_controller.text);
     return AlertDialog(
-      title: const Text('添加自定义图标'),
+      title: Text(context.l10n.addCustomIcon),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              '用系统的 emoji 键盘输入，或粘贴一个 emoji。',
-              style: TextStyle(fontSize: 12.5, color: AppColors.inkSoft),
+            Text(
+              context.l10n.customIconBody,
+              style: const TextStyle(fontSize: 12.5, color: AppColors.inkSoft),
             ),
             const SizedBox(height: 14),
             Row(
@@ -944,7 +959,7 @@ class _CustomEmojiDialogState extends State<_CustomEmojiDialog> {
                     onChanged: (_) => setState(() => _error = null),
                     onSubmitted: (_) => _submit(),
                     decoration: InputDecoration(
-                      hintText: '例如 🎹',
+                      hintText: context.l10n.customIconHint,
                       errorText: _error,
                     ),
                   ),
@@ -952,9 +967,9 @@ class _CustomEmojiDialogState extends State<_CustomEmojiDialog> {
               ],
             ),
             const SizedBox(height: 18),
-            const Text(
-              '也可以直接选一个：',
-              style: TextStyle(fontSize: 12.5, color: AppColors.inkSoft),
+            Text(
+              context.l10n.customIconSuggestions,
+              style: const TextStyle(fontSize: 12.5, color: AppColors.inkSoft),
             ),
             const SizedBox(height: 8),
             Wrap(
@@ -984,9 +999,9 @@ class _CustomEmojiDialogState extends State<_CustomEmojiDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('取消'),
+          child: Text(context.l10n.cancel),
         ),
-        FilledButton(onPressed: _submit, child: const Text('添加')),
+        FilledButton(onPressed: _submit, child: Text(context.l10n.add)),
       ],
     );
   }

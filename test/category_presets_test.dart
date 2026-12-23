@@ -1,19 +1,39 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:last_time/data/presets.dart';
+import 'package:last_time/l10n/l10n.dart';
 import 'package:last_time/models/category_usage.dart';
 
 void main() {
-  test('每个图标都有默认事项名称，且与预设事项一致', () {
-    expect(emojiChoices.length, emojiDefaultNames.length);
-    for (final emoji in emojiChoices) {
-      final name = emojiDefaultNames[emoji];
-      expect(name, isNotNull, reason: '$emoji 缺少默认事项名称');
-      expect(name!.trim(), isNotEmpty, reason: '$emoji 的默认名称为空');
+  test('每个图标在每种语言里都有默认事项名称，预设事项的图标都在列表里', () {
+    expect(emojiChoices.toSet().length, emojiChoices.length);
+    for (final l10n in allLocalizations) {
+      for (final emoji in emojiChoices) {
+        final name = emojiDefaultName(l10n, emoji);
+        final reason = '$emoji 在 ${l10n.localeName} 里缺少默认事项名称';
+        expect(name, isNotNull, reason: reason);
+        expect(name!.trim(), isNotEmpty, reason: reason);
+      }
     }
     for (final preset in itemPresets) {
       expect(emojiChoices, contains(preset.emoji));
-      expect(emojiDefaultNames[preset.emoji], preset.name);
+      expect(itemCategories, contains(preset.category));
     }
+  });
+
+  test('内置分类按语言显示，任何语言的写法都能还原成存储值', () {
+    final en = lookupAppLocalizations(const Locale('en'));
+    final zh = lookupAppLocalizations(const Locale('zh'));
+    expect(categoryLabel(en, '健康'), 'Health');
+    expect(categoryLabel(zh, '健康'), '健康');
+    expect(categoryLabel(en, '毛孩子'), '毛孩子');
+    for (final l10n in allLocalizations) {
+      for (final category in itemCategories) {
+        expect(categoryFromLabel(categoryLabel(l10n, category)), category);
+      }
+    }
+    expect(categoryFromLabel(' health '), '健康');
+    expect(categoryFromLabel(' 毛孩子 '), '毛孩子');
   });
 
   test('最近选过的自定义分类排到最前', () {

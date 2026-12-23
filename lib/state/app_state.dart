@@ -1,8 +1,9 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import '../data/app_repository.dart';
 import '../data/data_transfer.dart';
 import '../data/presets.dart';
+import '../l10n/l10n.dart';
 import '../models/category_usage.dart';
 import '../models/emoji_usage.dart';
 import '../models/item.dart';
@@ -14,6 +15,8 @@ import '../utils/emoji_input.dart';
 class AppState extends ChangeNotifier {
   AppState(this._repository);
 
+  static const _localeSetting = 'locale';
+
   final AppRepository _repository;
 
   final List<Item> _items = [];
@@ -21,12 +24,24 @@ class AppState extends ChangeNotifier {
   final Map<String, CategoryUsage> _categoryUsage = {};
   final Map<String, EmojiUsage> _emojiUsage = {};
   final Set<String> _hiddenEmojis = {};
+  Locale? _locale;
   bool _ready = false;
   int _dataVersion = 0;
 
   bool get isReady => _ready;
 
   int get dataVersion => _dataVersion;
+
+  /// 用户在应用里选定的界面语言，null 表示跟随系统。
+  Locale? get locale => _locale;
+
+  Future<void> setLocale(Locale? locale) async {
+    if (locale == _locale) return;
+    _locale = locale;
+    // 语言不影响事项和记录，不走 _notify()，免得热力图重新查询。
+    notifyListeners();
+    await _repository.saveSetting(_localeSetting, locale?.toLanguageTag());
+  }
 
   List<Item> get items => List.unmodifiable(_items);
 
@@ -157,6 +172,7 @@ class AppState extends ChangeNotifier {
     final categoryUsage = await _repository.loadCategoryUsage();
     final emojiUsage = await _repository.loadEmojiUsage();
     final hiddenEmojis = await _repository.loadHiddenEmojis();
+    final localeTag = await _repository.loadSetting(_localeSetting);
 
     _categoryUsage
       ..clear()
@@ -177,6 +193,10 @@ class AppState extends ChangeNotifier {
     for (final itemId in _recordsByItem.keys.toList()) {
       _sortRecords(itemId);
     }
+    // 存的语言如果已经不再支持，就回到跟随系统。
+    _locale = AppLocalizations.supportedLocales
+        .where((locale) => locale.toLanguageTag() == localeTag)
+        .firstOrNull;
     _ready = true;
     _notify();
   }
@@ -371,7 +391,7 @@ class AppState extends ChangeNotifier {
 
   String _itemKey(Item item) =>
       '${item.name.trim().toLowerCase()}\u0000'
-      '${item.category.trim().toLowerCase()}';
+      '${categoryFromLabel(item.category).toLowerCase()}';
 
   String _recordKey(ItemRecord record) =>
       '${record.itemId}\u0000${isoDate(record.date)}\u0000'
