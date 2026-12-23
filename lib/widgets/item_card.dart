@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../models/item.dart';
 import '../models/item_stats.dart';
 import '../theme/app_colors.dart';
@@ -26,21 +27,24 @@ class ItemCard extends StatelessWidget {
 
   Color get _color => Color(item.colorValue);
 
-  String get _meta {
-    if (stats.count == 0) return '还没有记录过';
-    if (stats.count == 1) {
-      return '第一次记录 · 再记一次看节奏';
-    }
+  String _meta(AppLocalizations l10n) {
+    if (stats.count == 0) return l10n.cardNoRecords;
+    if (stats.count == 1) return l10n.cardFirstRecord;
     final parts = <String>[];
     if (stats.averageInterval != null) {
-      parts.add('平均 ${stats.averageInterval!.round()} 天');
+      parts.add(l10n.cardAverage(stats.averageInterval!.round()));
     }
-    parts.add(stats.thisYearCount > 0 ? '今年 ${stats.thisYearCount} 次' : '共 ${stats.count} 次');
+    parts.add(
+      stats.thisYearCount > 0
+          ? l10n.cardThisYear(stats.thisYearCount)
+          : l10n.cardTotal(stats.count),
+    );
     return parts.join(' · ');
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final recordedToday = stats.daysSince == 0;
     return AppCard(
       onTap: onTap,
@@ -71,7 +75,7 @@ class ItemCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        _meta,
+                        _meta(l10n),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -101,8 +105,10 @@ class ItemCard extends StatelessWidget {
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
-                    '预计下次 ${monthDay(stats.nextDate!)} · '
-                    '${predictionHint(stats.dueInDays!)}',
+                    l10n.nextExpected(
+                      stats.nextDate!,
+                      predictionHint(l10n, stats.dueInDays!),
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -142,6 +148,7 @@ class _DayBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final days = stats.daysSince;
     final lastDate = stats.lastDate;
     Widget value;
@@ -157,18 +164,18 @@ class _DayBadge extends StatelessWidget {
           height: 1.1,
         ),
       );
-      caption = '还没开始';
+      caption = l10n.notStarted;
     } else if (days == 0) {
-      value = const Text(
-        '今天',
-        style: TextStyle(
+      value = Text(
+        l10n.today,
+        style: const TextStyle(
           fontSize: 21,
           fontWeight: FontWeight.w800,
           letterSpacing: -0.5,
           height: 1.4,
         ),
       );
-      caption = '刚刚记录';
+      caption = l10n.justRecorded;
     } else {
       value = Row(
         mainAxisSize: MainAxisSize.min,
@@ -186,9 +193,9 @@ class _DayBadge extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 2),
-          const Text(
-            '天',
-            style: TextStyle(
+          Text(
+            l10n.daysUnit(days),
+            style: const TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w600,
               color: AppColors.inkSoft,
@@ -204,20 +211,24 @@ class _DayBadge extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 280),
-            switchInCurve: Curves.easeOutCubic,
-            transitionBuilder: (child, animation) => FadeTransition(
-              opacity: animation,
-              child: SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(0, 0.25),
-                  end: Offset.zero,
-                ).animate(animation),
-                child: child,
+          // 单位较长的语言配上四位数会超出固定宽度，整体缩小而不是溢出。
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 280),
+              switchInCurve: Curves.easeOutCubic,
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0, 0.25),
+                    end: Offset.zero,
+                  ).animate(animation),
+                  child: child,
+                ),
               ),
+              child: value,
             ),
-            child: value,
           ),
           if (caption != null) ...[
             const SizedBox(height: 3),
@@ -269,7 +280,7 @@ class _QuickRecordButton extends StatelessWidget {
               ),
               const SizedBox(width: 3),
               Text(
-                recordedToday ? '已记录' : '记录',
+                recordedToday ? context.l10n.recorded : context.l10n.record,
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
@@ -289,14 +300,18 @@ class _QuietLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
+    return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.do_not_disturb_on_outlined, size: 13, color: AppColors.muted),
-        SizedBox(width: 5),
+        const Icon(
+          Icons.do_not_disturb_on_outlined,
+          size: 13,
+          color: AppColors.muted,
+        ),
+        const SizedBox(width: 5),
         Text(
-          '只看记录，不设状态',
-          style: TextStyle(fontSize: 11.5, color: AppColors.muted),
+          context.l10n.statusHidden,
+          style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
         ),
       ],
     );

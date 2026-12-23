@@ -1,4 +1,5 @@
 import '../data/presets.dart';
+import '../l10n/l10n.dart';
 
 /// 选了某个图标之后，名称框该显示什么。
 ///
@@ -6,7 +7,8 @@ import '../data/presets.dart';
 /// - 返回 `null`：保持原样，因为名称是用户自己写的，不该被图标覆盖；
 /// - 返回非空字符串：换成这个图标的默认事项名称；
 /// - 返回空字符串：撤掉上一个图标自动带入的名字（新图标没有默认名称时）。
-String? nameForEmojiSelection({
+String? nameForEmojiSelection(
+  AppLocalizations l10n, {
   required String emoji,
   required String currentName,
   required String? autoFilledName,
@@ -14,7 +16,7 @@ String? nameForEmojiSelection({
   final userNamed =
       currentName.trim().isNotEmpty && currentName != autoFilledName;
   if (userNamed) return null;
-  return emojiDefaultNames[emoji] ?? '';
+  return emojiDefaultName(l10n, emoji) ?? '';
 }
 
 /// 校验并规范化用户输入的自定义图标。

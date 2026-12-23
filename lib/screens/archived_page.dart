@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../data/presets.dart';
+import '../l10n/l10n.dart';
 import '../models/item.dart';
 import '../state/app_state.dart';
 import '../theme/app_colors.dart';
@@ -16,35 +18,35 @@ class ArchivedPage extends StatelessWidget {
     final items = state.archivedItems;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('已归档')),
+      appBar: AppBar(title: Text(context.l10n.archived)),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: items.isEmpty
-              ? const Center(
+              ? Center(
                   child: Padding(
-                    padding: EdgeInsets.all(32),
+                    padding: const EdgeInsets.all(32),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
+                        const Icon(
                           Icons.inventory_2_outlined,
                           size: 34,
                           color: AppColors.muted,
                         ),
-                        SizedBox(height: 12),
+                        const SizedBox(height: 12),
                         Text(
-                          '还没有归档的事项',
-                          style: TextStyle(
+                          context.l10n.archivedEmptyTitle,
+                          style: const TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        SizedBox(height: 6),
+                        const SizedBox(height: 6),
                         Text(
-                          '在事项详情里，可以把不想看到的事先归档。',
+                          context.l10n.archivedEmptyBody,
                           textAlign: TextAlign.center,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 12,
                             color: AppColors.inkSoft,
                           ),
@@ -81,7 +83,7 @@ class _ArchivedTile extends StatelessWidget {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(content: Text('已恢复「${item.name}」')),
+        SnackBar(content: Text(context.l10n.itemRestored(item.name))),
       );
   }
 
@@ -89,17 +91,17 @@ class _ArchivedTile extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('删除这件事？'),
-        content: Text('「${item.name}」和它的全部记录都会被删除，无法恢复。'),
+        title: Text(context.l10n.deleteItemTitle),
+        content: Text(context.l10n.deleteItemBody(item.name)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
+            child: Text(context.l10n.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: TextButton.styleFrom(foregroundColor: AppColors.ember),
-            child: const Text('删除'),
+            child: Text(context.l10n.delete),
           ),
         ],
       ),
@@ -138,7 +140,7 @@ class _ArchivedTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  item.category,
+                  categoryLabel(context.l10n, item.category),
                   style: const TextStyle(
                     fontSize: 11,
                     color: AppColors.muted,
@@ -149,13 +151,13 @@ class _ArchivedTile extends StatelessWidget {
           ),
           TextButton(
             onPressed: () => _restore(context),
-            child: const Text('恢复'),
+            child: Text(context.l10n.restore),
           ),
           IconButton(
             onPressed: () => _delete(context),
             icon: const Icon(Icons.delete_outline_rounded, size: 19),
             color: AppColors.muted,
-            tooltip: '删除事项',
+            tooltip: context.l10n.deleteItem,
           ),
         ],
       ),

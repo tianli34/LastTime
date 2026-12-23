@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../data/presets.dart';
+import '../l10n/l10n.dart';
 import '../models/item.dart';
 import '../state/app_state.dart';
 import '../theme/app_colors.dart';
@@ -49,6 +50,7 @@ class _HomePageState extends State<HomePage> {
                     onArchived: _openArchived,
                     onReport: _openReport,
                     onData: _openData,
+                    onLanguage: _openLanguage,
                     onCreate: _createItem,
                   ),
                 ),
@@ -149,7 +151,7 @@ class _HomePageState extends State<HomePage> {
             child: Row(
               children: [
                 Text(
-                  category,
+                  categoryLabel(context.l10n, category),
                   style: const TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
@@ -196,14 +198,14 @@ class _HomePageState extends State<HomePage> {
           color: AppColors.clay,
           borderRadius: BorderRadius.circular(22),
         ),
-        child: const Row(
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.check_rounded, color: Colors.white, size: 20),
-            SizedBox(width: 6),
+            const Icon(Icons.check_rounded, color: Colors.white, size: 20),
+            const SizedBox(width: 6),
             Text(
-              '记录今天',
-              style: TextStyle(
+              context.l10n.recordToday,
+              style: const TextStyle(
                 color: Colors.white,
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
@@ -274,10 +276,10 @@ class _HomePageState extends State<HomePage> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('已记录「${item.name}」· 今天'),
+          content: Text(context.l10n.recordedForToday(item.name)),
           persist: false,
           action: SnackBarAction(
-            label: '撤销',
+            label: context.l10n.undo,
             onPressed: () => state.deleteRecord(
               record.id!,
               itemId: record.itemId,
@@ -292,10 +294,10 @@ class _HomePageState extends State<HomePage> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('今天已经记录过「${item.name}」'),
+          content: Text(context.l10n.alreadyRecordedToday(item.name)),
           persist: false,
           action: SnackBarAction(
-            label: '再记一次',
+            label: context.l10n.recordAgain,
             onPressed: () => _addToday(item),
           ),
         ),
@@ -319,6 +321,13 @@ class _HomePageState extends State<HomePage> {
       MaterialPageRoute(builder: (_) => const DataTransferPage()),
     );
   }
+
+  Future<void> _openLanguage() async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => const _LanguageDialog(),
+    );
+  }
 }
 
 class _Header extends StatelessWidget {
@@ -327,6 +336,7 @@ class _Header extends StatelessWidget {
     required this.onArchived,
     required this.onReport,
     required this.onData,
+    required this.onLanguage,
     required this.onCreate,
   });
 
@@ -334,18 +344,21 @@ class _Header extends StatelessWidget {
   final VoidCallback onArchived;
   final VoidCallback onReport;
   final VoidCallback onData;
+  final VoidCallback onLanguage;
   final VoidCallback onCreate;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final today = todayOnly();
     final total = state.activeItems.length;
     final recorded = state.activeItems
         .where((item) => state.statsFor(item).count > 0)
         .length;
-    final subtitle = total == 0
-        ? '${greetingDate(today)} · 记录偶尔，看见节奏'
-        : '${greetingDate(today)} · $recorded/$total 件事有记录';
+    final summary = total == 0
+        ? l10n.homeTagline
+        : l10n.homeProgress(recorded, total);
+    final subtitle = '${l10n.monthDayWeekday(today, today)} · $summary';
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(22, 20, 18, 0),
@@ -362,9 +375,9 @@ class _Header extends StatelessWidget {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        const Text(
-                          '上次',
-                          style: TextStyle(
+                        Text(
+                          l10n.appTitle,
+                          style: const TextStyle(
                             fontSize: 31,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 2,
@@ -396,14 +409,16 @@ class _Header extends StatelessWidget {
               ),
               _HeaderMenu(
                 archivedCount: state.archivedItems.length,
+                locale: state.locale,
                 onReport: onReport,
                 onData: onData,
+                onLanguage: onLanguage,
                 onArchived: onArchived,
               ),
               const SizedBox(width: 8),
               _HeaderAction(
                 icon: Icons.add_rounded,
-                tooltip: '新建事项',
+                tooltip: l10n.newItem,
                 filled: true,
                 onTap: onCreate,
               ),
@@ -461,20 +476,25 @@ class _HeaderAction extends StatelessWidget {
 class _HeaderMenu extends StatelessWidget {
   const _HeaderMenu({
     required this.archivedCount,
+    required this.locale,
     required this.onReport,
     required this.onData,
+    required this.onLanguage,
     required this.onArchived,
   });
 
   final int archivedCount;
+  final Locale? locale;
   final VoidCallback onReport;
   final VoidCallback onData;
+  final VoidCallback onLanguage;
   final VoidCallback onArchived;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return PopupMenuButton<String>(
-      tooltip: '更多',
+      tooltip: l10n.moreActions,
       offset: const Offset(0, 48),
       color: AppColors.card,
       surfaceTintColor: Colors.transparent,
@@ -486,6 +506,8 @@ class _HeaderMenu extends StatelessWidget {
             onReport();
           case 'data':
             onData();
+          case 'language':
+            onLanguage();
           case 'archived':
             onArchived();
         }
@@ -494,21 +516,27 @@ class _HeaderMenu extends StatelessWidget {
         _menuEntry(
           value: 'report',
           icon: Icons.insights_rounded,
-          title: '年度回顾',
-          subtitle: '年度报告与生活热力图',
+          title: l10n.yearReview,
+          subtitle: l10n.yearReviewMenuBody,
         ),
         _menuEntry(
           value: 'data',
           icon: Icons.shield_outlined,
-          title: '数据备份',
-          subtitle: '导出 / 导入 CSV 与 JSON',
+          title: l10n.dataBackup,
+          subtitle: l10n.dataBackupMenuBody,
+        ),
+        _menuEntry(
+          value: 'language',
+          icon: Icons.translate_rounded,
+          title: l10n.language,
+          subtitle: locale == null ? l10n.languageSystem : l10n.languageName,
         ),
         if (archivedCount > 0)
           _menuEntry(
             value: 'archived',
             icon: Icons.inventory_2_outlined,
-            title: '已归档事项',
-            subtitle: '共 $archivedCount 件',
+            title: l10n.archivedItems,
+            subtitle: l10n.archivedItemsCount(archivedCount),
           ),
       ],
       child: Container(
@@ -584,26 +612,33 @@ class _SortRow extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 22, 20, 14),
       child: Row(
         children: [
-          _SortChip(
-            label: '最久没做',
-            selected: sort == HomeSort.longest,
-            onTap: () => onChanged(HomeSort.longest),
+          // 有的语言标签更长，放不下时换行而不是溢出。
+          Expanded(
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _SortChip(
+                  label: context.l10n.sortLongest,
+                  selected: sort == HomeSort.longest,
+                  onTap: () => onChanged(HomeSort.longest),
+                ),
+                _SortChip(
+                  label: context.l10n.sortDueSoon,
+                  selected: sort == HomeSort.dueSoon,
+                  onTap: () => onChanged(HomeSort.dueSoon),
+                ),
+                _SortChip(
+                  label: context.l10n.sortCategory,
+                  selected: sort == HomeSort.category,
+                  onTap: () => onChanged(HomeSort.category),
+                ),
+              ],
+            ),
           ),
           const SizedBox(width: 8),
-          _SortChip(
-            label: '即将到期',
-            selected: sort == HomeSort.dueSoon,
-            onTap: () => onChanged(HomeSort.dueSoon),
-          ),
-          const SizedBox(width: 8),
-          _SortChip(
-            label: '按分类',
-            selected: sort == HomeSort.category,
-            onTap: () => onChanged(HomeSort.category),
-          ),
-          const Spacer(),
           Text(
-            '$count 件',
+            context.l10n.itemsCount(count),
             style: const TextStyle(fontSize: 11, color: AppColors.muted),
           ),
         ],
@@ -709,19 +744,20 @@ class _EmptyState extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 26),
-          const Text(
-            '从一次记录开始',
-            style: TextStyle(
+          Text(
+            context.l10n.homeEmptyTitle,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.w800,
               letterSpacing: -0.3,
             ),
           ),
           const SizedBox(height: 10),
-          const Text(
-            '选几件偶尔会做的事，之后一键记录。\n你的数据只留在这台设备上。',
+          Text(
+            context.l10n.homeEmptyBody,
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 13,
               height: 1.7,
               color: AppColors.inkSoft,
@@ -733,16 +769,58 @@ class _EmptyState extends StatelessWidget {
             child: FilledButton.icon(
               onPressed: onTemplates,
               icon: const Icon(Icons.grid_view_rounded, size: 18),
-              label: const Text('从模板开始'),
+              label: Text(context.l10n.startFromTemplates),
             ),
           ),
           const SizedBox(height: 8),
           TextButton(
             onPressed: onCreate,
-            child: const Text('自己创建一件事'),
+            child: Text(context.l10n.createOwnItem),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 选择界面语言，选完立即生效并记住。
+class _LanguageDialog extends StatelessWidget {
+  const _LanguageDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    return SimpleDialog(
+      title: Text(context.l10n.language),
+      children: [
+        for (final locale in [null, ...AppLocalizations.supportedLocales])
+          SimpleDialogOption(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 13),
+            onPressed: () {
+              Navigator.of(context).pop();
+              state.setLocale(locale);
+            },
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    // 每种语言用自己的写法，切错了也找得回来。
+                    locale == null
+                        ? context.l10n.languageSystem
+                        : lookupAppLocalizations(locale).languageName,
+                    style: const TextStyle(fontSize: 14.5),
+                  ),
+                ),
+                if (state.locale == locale)
+                  const Icon(
+                    Icons.check_rounded,
+                    size: 19,
+                    color: AppColors.clay,
+                  ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
@@ -762,8 +840,9 @@ class _PresetPickerSheetState extends State<PresetPickerSheet> {
     if (_selected.isEmpty || _saving) return;
     setState(() => _saving = true);
     final state = context.read<AppState>();
+    final l10n = context.l10n;
     await state.addItems(
-      _selected.map((index) => itemPresets[index].toItem()).toList(),
+      _selected.map((index) => itemPresets[index].toItem(l10n)).toList(),
     );
     if (!mounted) return;
     Navigator.of(context).pop(true);
@@ -786,10 +865,10 @@ class _PresetPickerSheetState extends State<PresetPickerSheet> {
           padding: const EdgeInsets.fromLTRB(20, 16, 12, 6),
           child: Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  '挑几件你会在意的事',
-                  style: TextStyle(
+                  context.l10n.presetSheetTitle,
+                  style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.3,
@@ -803,11 +882,11 @@ class _PresetPickerSheetState extends State<PresetPickerSheet> {
             ],
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(20, 0, 20, 14),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
           child: Text(
-            '已自动带上合适的分类和期望间隔，之后都可以修改。',
-            style: TextStyle(fontSize: 12.5, color: AppColors.inkSoft),
+            context.l10n.presetSheetBody,
+            style: const TextStyle(fontSize: 12.5, color: AppColors.inkSoft),
           ),
         ),
         Expanded(
@@ -862,7 +941,7 @@ class _PresetPickerSheetState extends State<PresetPickerSheet> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              preset.name,
+                              preset.nameIn(context.l10n),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -872,8 +951,11 @@ class _PresetPickerSheetState extends State<PresetPickerSheet> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              '约 ${preset.expectedDays} 天 · ${preset.category}',
-                              maxLines: 1,
+                              context.l10n.presetMeta(
+                                preset.expectedDays,
+                                categoryLabel(context.l10n, preset.category),
+                              ),
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontSize: 10.5,
@@ -917,8 +999,8 @@ class _PresetPickerSheetState extends State<PresetPickerSheet> {
                     )
                   : Text(
                       _selected.isEmpty
-                          ? '选择模板'
-                          : '添加 ${_selected.length} 个事项',
+                          ? context.l10n.chooseTemplates
+                          : context.l10n.addItemsCount(_selected.length),
                     ),
             ),
           ),
