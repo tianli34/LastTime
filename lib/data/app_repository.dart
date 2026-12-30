@@ -207,4 +207,25 @@ class AppRepository {
   Future<void> clearHiddenEmojis() async {
     await _db.delete('hidden_emoji');
   }
+
+  Future<String?> loadSetting(String key) async {
+    final rows = await _db.query(
+      'settings',
+      where: 'key = ?',
+      whereArgs: [key],
+    );
+    return rows.isEmpty ? null : rows.first['value'] as String;
+  }
+
+  /// [value] 传 null 表示恢复默认值。
+  Future<void> saveSetting(String key, String? value) async {
+    if (value == null) {
+      await _db.delete('settings', where: 'key = ?', whereArgs: [key]);
+      return;
+    }
+    await _db.insert('settings', {
+      'key': key,
+      'value': value,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
 }

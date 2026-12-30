@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../data/presets.dart';
+import '../l10n/l10n.dart';
 import '../models/item.dart';
 import '../models/item_record.dart';
 import '../models/item_stats.dart';
@@ -40,10 +42,10 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     if (item == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: const Center(
+        body: Center(
           child: Text(
-            '这件事已经不存在了',
-            style: TextStyle(color: AppColors.muted),
+            context.l10n.itemNotFound,
+            style: const TextStyle(color: AppColors.muted),
           ),
         ),
       );
@@ -60,7 +62,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
           IconButton(
             onPressed: () => _edit(item),
             icon: const Icon(Icons.edit_outlined),
-            tooltip: '编辑事项',
+            tooltip: context.l10n.editItem,
           ),
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_horiz_rounded),
@@ -71,11 +73,18 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
             itemBuilder: (context) => [
               PopupMenuItem(
                 value: 'archive',
-                child: Text(item.archived ? '恢复事项' : '归档事项'),
+                child: Text(
+                  item.archived
+                      ? context.l10n.restoreItem
+                      : context.l10n.archiveItem,
+                ),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'delete',
-                child: Text('删除事项', style: TextStyle(color: AppColors.ember)),
+                child: Text(
+                  context.l10n.deleteItem,
+                  style: const TextStyle(color: AppColors.ember),
+                ),
               ),
             ],
           ),
@@ -95,16 +104,16 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                 RhythmBar(
                   ratio: stats.ratio ?? 0,
                   color: rhythmStatusColor(stats.status),
-                  leftLabel: _referenceLabel(stats),
-                  rightLabel: '已过 ${stats.daysSince} 天',
+                  leftLabel: _referenceLabel(context.l10n, stats),
+                  rightLabel: context.l10n.daysPassed(stats.daysSince!),
                 ),
               ],
               const SizedBox(height: 20),
               _StatsCard(item: item, stats: stats, records: records),
               const SizedBox(height: 14),
               _ChartCard(
-                title: '间隔变化',
-                subtitle: '两次记录之间隔了多久',
+                title: context.l10n.intervalTrend,
+                subtitle: context.l10n.intervalTrendBody,
                 trailing: _TrendLabel(trend: stats.trend),
                 child: stats.intervals.length >= 2
                     ? IntervalTrendChart(
@@ -113,20 +122,22 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                       )
                     : _ChartPlaceholder(
                         text: stats.count >= 2
-                            ? '再记录一次，就能画出间隔曲线'
-                            : '记录 3 次后，这里会出现你的节奏曲线',
+                            ? context.l10n.intervalNeedsOneMore
+                            : context.l10n.intervalNeedsThree,
                       ),
               ),
               const SizedBox(height: 14),
               _ChartCard(
-                title: '记录分布',
-                subtitle: _monthly ? '最近 12 个月' : '按年份',
+                title: context.l10n.distribution,
+                subtitle: _monthly
+                    ? context.l10n.distributionLast12Months
+                    : context.l10n.distributionByYear,
                 trailing: _SegmentedToggle(
                   monthly: _monthly,
                   onChanged: (value) => setState(() => _monthly = value),
                 ),
                 child: stats.count == 0
-                    ? const _ChartPlaceholder(text: '有记录之后，这里会显示分布')
+                    ? _ChartPlaceholder(text: context.l10n.distributionEmpty)
                     : DistributionBars(
                         buckets: _monthly
                             ? _monthBuckets(records, today)
@@ -137,9 +148,9 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
               const SizedBox(height: 26),
               Row(
                 children: [
-                  const Text(
-                    '时间轴',
-                    style: TextStyle(
+                  Text(
+                    context.l10n.timeline,
+                    style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.2,
@@ -147,7 +158,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    '${records.length} 条',
+                    context.l10n.recordsCount(records.length),
                     style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
                   ),
                 ],
@@ -164,23 +175,23 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                         color: AppColors.muted,
                       ),
                       const SizedBox(height: 10),
-                      const Text(
-                        '还没有记录',
-                        style: TextStyle(
+                      Text(
+                        context.l10n.noRecordsYet,
+                        style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 5),
-                      const Text(
-                        '记录或补录第一次，时间轴会从这里开始。',
+                      Text(
+                        context.l10n.timelineEmptyBody,
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12, color: AppColors.inkSoft),
+                        style: const TextStyle(fontSize: 12, color: AppColors.inkSoft),
                       ),
                       const SizedBox(height: 8),
                       TextButton(
                         onPressed: () => _openRecordForm(item, backfill: true),
-                        child: const Text('补录一次'),
+                        child: Text(context.l10n.addPastRecord),
                       ),
                     ],
                   ),
@@ -216,7 +227,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                       child: OutlinedButton.icon(
                         onPressed: () => _openRecordForm(item, backfill: true),
                         icon: const Icon(Icons.edit_calendar_outlined, size: 18),
-                        label: const Text('补录'),
+                        label: Text(context.l10n.addPast),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -225,7 +236,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                       child: FilledButton.icon(
                         onPressed: () => _recordToday(item),
                         icon: const Icon(Icons.add_rounded, size: 19),
-                        label: const Text('记录今天'),
+                        label: Text(context.l10n.recordToday),
                       ),
                     ),
                   ],
@@ -238,14 +249,14 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     );
   }
 
-  String _referenceLabel(ItemStats stats) {
+  String _referenceLabel(AppLocalizations l10n, ItemStats stats) {
     final expected = stats.expectedDays;
     final average = stats.averageInterval;
     if (expected != null && average != null) {
-      return '期望 $expected 天 · 平均 ${average.round()} 天';
+      return l10n.referenceExpectedAndAverage(expected, average.round());
     }
-    if (expected != null) return '期望间隔 $expected 天';
-    return '平常间隔约 ${average!.round()} 天';
+    if (expected != null) return l10n.referenceExpected(expected);
+    return l10n.referenceAverage(average!.round());
   }
 
   List<DistributionBucket> _monthBuckets(
@@ -323,10 +334,10 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text('今天已经记录过「${item.name}」'),
+            content: Text(context.l10n.alreadyRecordedToday(item.name)),
             persist: false,
             action: SnackBarAction(
-              label: '再记一次',
+              label: context.l10n.recordAgain,
               onPressed: () => _addToday(item),
             ),
           ),
@@ -345,10 +356,10 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('已记录「${item.name}」· 今天'),
+          content: Text(context.l10n.recordedForToday(item.name)),
           persist: false,
           action: SnackBarAction(
-            label: '撤销',
+            label: context.l10n.undo,
             onPressed: () => state.deleteRecord(
               record.id!,
               itemId: record.itemId,
@@ -362,14 +373,15 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     final state = context.read<AppState>();
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
+    final l10n = context.l10n;
     await state.setArchived(item, true);
     navigator.pop();
     messenger.showSnackBar(
       SnackBar(
-        content: Text('已归档「${item.name}」'),
+        content: Text(l10n.itemArchived(item.name)),
         persist: false,
         action: SnackBarAction(
-          label: '撤销',
+          label: l10n.undo,
           onPressed: () => state.setArchived(item, false),
         ),
       ),
@@ -380,17 +392,17 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('删除这件事？'),
-        content: Text('「${item.name}」和它的全部记录都会被删除，无法恢复。'),
+        title: Text(context.l10n.deleteItemTitle),
+        content: Text(context.l10n.deleteItemBody(item.name)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
+            child: Text(context.l10n.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: TextButton.styleFrom(foregroundColor: AppColors.ember),
-            child: const Text('删除'),
+            child: Text(context.l10n.delete),
           ),
         ],
       ),
@@ -410,6 +422,7 @@ class _DetailHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final days = stats.daysSince;
     final lastDate = stats.lastDate;
 
@@ -446,7 +459,8 @@ class _DetailHeader extends StatelessWidget {
                     ),
                     const SizedBox(height: 7),
                     Text(
-                      '${item.category} · ${stats.count > 0 ? '共 ${stats.count} 次记录' : '还没有记录'}',
+                      '${categoryLabel(l10n, item.category)} · '
+                      '${stats.count > 0 ? l10n.totalRecords(stats.count) : l10n.noRecordsYet}',
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.muted,
@@ -465,9 +479,9 @@ class _DetailHeader extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  '距上次',
-                  style: TextStyle(fontSize: 11.5, color: AppColors.muted),
+                Text(
+                  l10n.sinceLastTime,
+                  style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
                 ),
                 const SizedBox(height: 3),
                 if (days == null)
@@ -481,9 +495,9 @@ class _DetailHeader extends StatelessWidget {
                     ),
                   )
                 else if (days == 0)
-                  const Text(
-                    '今天',
-                    style: TextStyle(
+                  Text(
+                    l10n.today,
+                    style: const TextStyle(
                       fontSize: 38,
                       height: 1.25,
                       fontWeight: FontWeight.w800,
@@ -506,11 +520,11 @@ class _DetailHeader extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 4),
-                      const Padding(
-                        padding: EdgeInsets.only(bottom: 6),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
                         child: Text(
-                          '天',
-                          style: TextStyle(
+                          l10n.daysUnit(days),
+                          style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                             color: AppColors.inkSoft,
@@ -521,42 +535,53 @@ class _DetailHeader extends StatelessWidget {
                   ),
               ],
             ),
-            const Spacer(),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                if (item.showStatus)
-                  StatusPill(status: stats.status)
-                else
-                  const Text(
-                    '只看记录，不设状态',
-                    style: TextStyle(fontSize: 11.5, color: AppColors.muted),
-                  ),
-                const SizedBox(height: 8),
-                Text(
-                  lastDate == null ? '还没开始' : '上次 ${monthDay(lastDate)}',
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    color: AppColors.muted,
-                  ),
-                ),
-                if (item.showStatus &&
-                    stats.dueInDays != null &&
-                    stats.nextDate != null) ...[
-                  const SizedBox(height: 4),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (item.showStatus)
+                    StatusPill(status: stats.status)
+                  else
+                    Text(
+                      l10n.statusHidden,
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  const SizedBox(height: 8),
                   Text(
-                    '预计 ${monthDay(stats.nextDate!)} · '
-                    '${predictionHint(stats.dueInDays!)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    lastDate == null
+                        ? l10n.notStarted
+                        : l10n.lastTimeOn(lastDate),
                     textAlign: TextAlign.right,
                     style: const TextStyle(
                       fontSize: 11.5,
-                      color: AppColors.clayDeep,
+                      color: AppColors.muted,
                     ),
                   ),
+                  if (item.showStatus &&
+                      stats.dueInDays != null &&
+                      stats.nextDate != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      l10n.expectedOn(
+                        stats.nextDate!,
+                        predictionHint(l10n, stats.dueInDays!),
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.clayDeep,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ],
         ),
@@ -578,19 +603,29 @@ class _StatsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final hasCost = records.any((record) => record.cost != null);
     final tiles = [
-      ('总次数', stats.count > 0 ? '${stats.count} 次' : '—'),
       (
-        '平均间隔',
-        stats.averageInterval != null
-            ? '${stats.averageInterval!.round()} 天'
-            : '—'
+        l10n.statTotal,
+        stats.count > 0 ? l10n.timesCount(stats.count) : '—',
       ),
-      ('最短间隔', stats.minInterval != null ? '${stats.minInterval} 天' : '—'),
-      ('最长间隔', stats.maxInterval != null ? '${stats.maxInterval} 天' : '—'),
-      ('今年', '${stats.thisYearCount} 次'),
-      ('总花费', hasCost ? formatMoney(stats.totalCost) : '—'),
+      (
+        l10n.statAverage,
+        stats.averageInterval != null
+            ? l10n.daysCount(stats.averageInterval!.round())
+            : '—',
+      ),
+      (
+        l10n.statShortest,
+        stats.minInterval != null ? l10n.daysCount(stats.minInterval!) : '—',
+      ),
+      (
+        l10n.statLongest,
+        stats.maxInterval != null ? l10n.daysCount(stats.maxInterval!) : '—',
+      ),
+      (l10n.thisYear, l10n.timesCount(stats.thisYearCount)),
+      (l10n.totalCost, hasCost ? formatMoney(stats.totalCost) : '—'),
     ];
 
     return AppCard(
@@ -600,14 +635,14 @@ class _StatsCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Text(
-                '数据',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              Text(
+                l10n.stats,
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
               ),
               const Spacer(),
-              const Text(
-                '来自每一次记录',
-                style: TextStyle(fontSize: 10.5, color: AppColors.muted),
+              Text(
+                l10n.statsBody,
+                style: const TextStyle(fontSize: 10.5, color: AppColors.muted),
               ),
             ],
           ),
@@ -636,6 +671,8 @@ class _StatsCard extends StatelessWidget {
                   children: [
                     Text(
                       tile.$1,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 10.5,
                         color: AppColors.muted,
@@ -662,9 +699,9 @@ class _StatsCard extends StatelessWidget {
           ),
           if (stats.count < 2) ...[
             const SizedBox(height: 10),
-            const Text(
-              '再记录一次，就能看到平均间隔。',
-              style: TextStyle(fontSize: 11.5, color: AppColors.muted),
+            Text(
+              l10n.statsNeedOneMore,
+              style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
             ),
           ],
         ],
@@ -760,9 +797,9 @@ class _TrendLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = switch (trend) {
-      IntervalTrend.faster => '越来越频繁',
-      IntervalTrend.slower => '间隔在变长',
-      IntervalTrend.steady => '节奏稳定',
+      IntervalTrend.faster => context.l10n.trendFaster,
+      IntervalTrend.slower => context.l10n.trendSlower,
+      IntervalTrend.steady => context.l10n.trendSteady,
       IntervalTrend.unknown => null,
     };
     if (label == null) return const SizedBox.shrink();
@@ -801,8 +838,8 @@ class _SegmentedToggle extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _segment('按月', monthly, () => onChanged(true)),
-          _segment('按年', !monthly, () => onChanged(false)),
+          _segment(context.l10n.byMonth, monthly, () => onChanged(true)),
+          _segment(context.l10n.byYear, !monthly, () => onChanged(false)),
         ],
       ),
     );
@@ -844,11 +881,12 @@ class _TimelineEntry extends StatelessWidget {
   final bool isLast;
   final VoidCallback onTap;
 
-  String get _dateLabel {
+  String _dateLabel(AppLocalizations l10n) {
     final date = record.date;
     final sameYear = date.year == DateTime.now().year;
-    final datePart = sameYear ? monthDay(date) : '${date.year}年${monthDay(date)}';
-    return '$datePart · ${weekdayLabel(date)}';
+    return sameYear
+        ? l10n.monthDayWeekday(date, date)
+        : l10n.fullDateWeekday(date, date);
   }
 
   @override
@@ -894,7 +932,7 @@ class _TimelineEntry extends StatelessWidget {
                     Row(
                       children: [
                         Text(
-                          _dateLabel,
+                          _dateLabel(context.l10n),
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,

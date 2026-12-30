@@ -40,6 +40,8 @@ dependencies:
   image_picker: ^1.2.4
   flutter_localizations:
     sdk: flutter
+  # 版本由 flutter_localizations 锁定。
+  intl: any
   sqflite_common: ^2.5.14
 
 dev_dependencies:
@@ -63,6 +65,9 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  # 按 l10n.yaml 的配置，从 lib/l10n/*.arb 生成界面文案。
+  generate: true
 
   # To add assets to your application, add an assets section, like this:
   # assets:

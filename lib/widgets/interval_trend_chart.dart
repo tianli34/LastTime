@@ -2,9 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../models/item_stats.dart';
 import '../theme/app_colors.dart';
-import '../utils/dates.dart';
 
 class IntervalTrendChart extends StatelessWidget {
   const IntervalTrendChart({
@@ -24,17 +24,26 @@ class IntervalTrendChart extends StatelessWidget {
       height: height,
       width: double.infinity,
       child: CustomPaint(
-        painter: _IntervalTrendPainter(points: points, color: color),
+        painter: _IntervalTrendPainter(
+          points: points,
+          color: color,
+          l10n: context.l10n,
+        ),
       ),
     );
   }
 }
 
 class _IntervalTrendPainter extends CustomPainter {
-  _IntervalTrendPainter({required this.points, required this.color});
+  _IntervalTrendPainter({
+    required this.points,
+    required this.color,
+    required this.l10n,
+  });
 
   final List<IntervalPoint> points;
   final Color color;
+  final AppLocalizations l10n;
 
   static const _labelStyle = TextStyle(
     fontSize: 9.5,
@@ -79,7 +88,7 @@ class _IntervalTrendPainter extends CustomPainter {
       canvas.drawLine(Offset(chart.left, y), Offset(chart.right, y), gridPaint);
       _paintText(
         canvas,
-        '${value.round()}天',
+        l10n.daysCompact(value.round()),
         Offset(0, y - 6),
         _labelStyle,
       );
@@ -168,7 +177,7 @@ class _IntervalTrendPainter extends CustomPainter {
     for (final index in labelIndexes) {
       final painter = TextPainter(
         text: TextSpan(
-          text: shortDate(points[index].endDate),
+          text: l10n.shortDate(points[index].endDate),
           style: _labelStyle,
         ),
         textDirection: TextDirection.ltr,
@@ -207,6 +216,7 @@ class _IntervalTrendPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _IntervalTrendPainter oldDelegate) {
     if (oldDelegate.color != color) return true;
+    if (oldDelegate.l10n.localeName != l10n.localeName) return true;
     if (oldDelegate.points.length != points.length) return true;
     for (var i = 0; i < points.length; i++) {
       if (oldDelegate.points[i].days != points[i].days ||

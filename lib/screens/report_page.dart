@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n.dart';
 import '../models/item_record.dart';
 import '../models/year_report.dart';
 import '../state/app_state.dart';
@@ -48,7 +49,7 @@ class _ReportPageState extends State<ReportPage> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('年度回顾')),
+      appBar: AppBar(title: Text(context.l10n.yearReview)),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
@@ -69,10 +70,12 @@ class _ReportPageState extends State<ReportPage> {
                 _MetricGrid(report: report),
                 const SizedBox(height: 14),
                 _SectionCard(
-                  title: '月度节奏',
+                  title: context.l10n.monthlyRhythm,
                   subtitle: report.busiestMonth > 0
-                      ? '记录最多的是 ${report.busiestMonth} 月'
-                      : '按月份看记录分布',
+                      ? context.l10n.busiestMonth(
+                          DateTime(_year, report.busiestMonth),
+                        )
+                      : context.l10n.monthlyRhythmBody,
                   child: DistributionBars(
                     buckets: [
                       for (var month = 1; month <= 12; month++)
@@ -88,8 +91,8 @@ class _ReportPageState extends State<ReportPage> {
                 ),
                 const SizedBox(height: 14),
                 _SectionCard(
-                  title: '生活热力图',
-                  subtitle: '${report.activeDays} 天有记录',
+                  title: context.l10n.lifeHeatmap,
+                  subtitle: context.l10n.heatmapActiveDays(report.activeDays),
                   child: FutureBuilder<Map<DateTime, int>>(
                     future: _dailyCounts,
                     builder: (context, snapshot) {
@@ -106,12 +109,12 @@ class _ReportPageState extends State<ReportPage> {
                         );
                       }
                       if (snapshot.hasError) {
-                        return const SizedBox(
+                        return SizedBox(
                           height: 100,
                           child: Center(
                             child: Text(
-                              '热力图加载失败',
-                              style: TextStyle(
+                              context.l10n.heatmapLoadFailed,
+                              style: const TextStyle(
                                 fontSize: 12,
                                 color: AppColors.muted,
                               ),
@@ -203,13 +206,13 @@ class _YearHero extends StatelessWidget {
 
   final YearReport report;
 
-  String get _comparison {
+  String _comparison(AppLocalizations l10n) {
     final previous = report.previousYearCount;
-    if (previous == 0) return '去年还没有记录';
+    if (previous == 0) return l10n.compareNoPrevious;
     final change = report.changeFromPreviousYear;
-    if (change == 0) return '和去年一样多';
-    if (change > 0) return '比去年多 $change 次';
-    return '比去年少 ${-change} 次';
+    if (change == 0) return l10n.compareSame;
+    if (change > 0) return l10n.compareMore(change);
+    return l10n.compareFewer(-change);
   }
 
   @override
@@ -235,11 +238,11 @@ class _YearHero extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              const Padding(
-                padding: EdgeInsets.only(bottom: 5),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 5),
                 child: Text(
-                  '年度回顾',
-                  style: TextStyle(
+                  context.l10n.yearReview,
+                  style: const TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     color: AppColors.inkSoft,
@@ -257,8 +260,11 @@ class _YearHero extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             report.isEmpty
-                ? '这一年还没有记录，留给下次开始。'
-                : '这一年，你记录了 ${report.totalCount} 次，走过 ${report.activeDays} 天。',
+                ? context.l10n.yearHeroEmpty
+                : context.l10n.yearHeroSummary(
+                    report.totalCount,
+                    report.activeDays,
+                  ),
             style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w600,
@@ -271,9 +277,13 @@ class _YearHero extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                _HeroTag(text: _comparison),
+                _HeroTag(text: _comparison(context.l10n)),
                 if (report.busiestMonth > 0)
-                  _HeroTag(text: '最常记录是 ${report.busiestMonth} 月'),
+                  _HeroTag(
+                    text: context.l10n.yearHeroBusiestMonth(
+                      DateTime(report.year, report.busiestMonth),
+                    ),
+                  ),
               ],
             ),
           ],
@@ -315,12 +325,13 @@ class _MetricGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final tiles = [
-      ('记录次数', '${report.totalCount} 次', AppColors.clay),
-      ('活跃天数', '${report.activeDays} 天', AppColors.sage),
-      ('涉及事项', '${report.itemCount} 件', AppColors.amber),
+      (l10n.metricRecords, l10n.timesCount(report.totalCount), AppColors.clay),
+      (l10n.metricActiveDays, l10n.daysCount(report.activeDays), AppColors.sage),
+      (l10n.metricItems, l10n.itemsCount(report.itemCount), AppColors.amber),
       (
-        '总花费',
+        l10n.totalCost,
         report.totalCost > 0 ? formatMoney(report.totalCost) : '—',
         AppColors.inkSoft,
       ),
@@ -442,21 +453,21 @@ class _RankingCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Text(
-                '年度榜单',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              Text(
+                context.l10n.ranking,
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
               ),
               const Spacer(),
               Text(
-                '${ranking.length} 件事',
+                context.l10n.rankingCount(ranking.length),
                 style: const TextStyle(fontSize: 10.5, color: AppColors.muted),
               ),
             ],
           ),
           const SizedBox(height: 4),
-          const Text(
-            '按记录次数排序',
-            style: TextStyle(fontSize: 10.5, color: AppColors.muted),
+          Text(
+            context.l10n.rankingBody,
+            style: const TextStyle(fontSize: 10.5, color: AppColors.muted),
           ),
           const SizedBox(height: 8),
           for (var index = 0; index < ranking.length; index++) ...[
@@ -532,7 +543,7 @@ class _RankingRow extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      '${stat.count} 次',
+                      context.l10n.timesCount(stat.count),
                       style: const TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
@@ -563,7 +574,7 @@ class _RankingRow extends StatelessWidget {
                 if (stat.cost > 0) ...[
                   const SizedBox(height: 5),
                   Text(
-                    '花费 ${formatMoney(stat.cost)}',
+                    context.l10n.spent(formatMoney(stat.cost)),
                     style: const TextStyle(
                       fontSize: 10.5,
                       color: AppColors.muted,
@@ -600,7 +611,7 @@ class _EmptyYear extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              '$year 年还没有记录',
+              context.l10n.yearEmptyTitle(year),
               style: const TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
@@ -609,8 +620,8 @@ class _EmptyYear extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               hasAnyRecords
-                  ? '切换到其他年份，或回到首页记录一次。'
-                  : '记录几次之后，这里会长出你的年度报告和热力图。',
+                  ? context.l10n.yearEmptySwitch
+                  : context.l10n.yearEmptyFirst,
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 12,

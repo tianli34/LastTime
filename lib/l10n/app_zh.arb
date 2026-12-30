@@ -1,0 +1,817 @@
+{
+  "@@locale": "zh",
+  "appTitle": "上次",
+  "languageName": "简体中文",
+  "@languageName": {
+    "description": "该语言的自称，出现在语言选择列表里"
+  },
+  "language": "语言",
+  "languageSystem": "跟随系统",
+  "cancel": "取消",
+  "confirm": "确定",
+  "close": "关闭",
+  "save": "保存",
+  "add": "添加",
+  "delete": "删除",
+  "remove": "移除",
+  "clear": "清空",
+  "undo": "撤销",
+  "restore": "恢复",
+  "optional": "可选",
+  "today": "今天",
+  "yesterday": "昨天",
+  "dayBeforeYesterday": "前天",
+  "daysCount": "{days} 天",
+  "@daysCount": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "daysUnit": "天",
+  "@daysUnit": {
+    "description": "跟在大号数字后面的单位，本身不含数字",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "daysCompact": "{days}天",
+  "@daysCompact": {
+    "description": "图表坐标轴上的天数，空间很窄",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "timesCount": "{count} 次",
+  "@timesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "itemsCount": "{count} 件",
+  "@itemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recordsCount": "{count} 条",
+  "@recordsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "itemsAndRecords": "{items} 个事项 · {records} 条记录",
+  "@itemsAndRecords": {
+    "placeholders": {
+      "items": {
+        "type": "int"
+      },
+      "records": {
+        "type": "int"
+      }
+    }
+  },
+  "monthDayWeekday": "{date} · {weekday}",
+  "@monthDayWeekday": {
+    "description": "date 与 weekday 传同一天",
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "MMMd"
+      },
+      "weekday": {
+        "type": "DateTime",
+        "format": "E"
+      }
+    }
+  },
+  "fullDateWeekday": "{date} · {weekday}",
+  "@fullDateWeekday": {
+    "description": "date 与 weekday 传同一天",
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "yMMMd"
+      },
+      "weekday": {
+        "type": "DateTime",
+        "format": "E"
+      }
+    }
+  },
+  "shortDate": "{date}",
+  "@shortDate": {
+    "description": "图表横轴上的日期，空间很窄",
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "M.d",
+        "isCustomDateFormat": "true"
+      }
+    }
+  },
+  "weekdayNarrow": "{date}",
+  "@weekdayNarrow": {
+    "description": "热力图左侧的星期，只有一个字符宽",
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "ccccc",
+        "isCustomDateFormat": "true"
+      }
+    }
+  },
+  "monthShort": "{month}",
+  "@monthShort": {
+    "description": "热力图顶部的月份",
+    "placeholders": {
+      "month": {
+        "type": "DateTime",
+        "format": "MMM"
+      }
+    }
+  },
+  "predictionInDays": "{days, plural, =0{大约今天} =1{大约明天} other{大约 {days} 天后}}",
+  "@predictionInDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "predictionPassed": "已到预计时间",
+  "homeTagline": "记录偶尔，看见节奏",
+  "homeProgress": "{recorded}/{total} 件事有记录",
+  "@homeProgress": {
+    "placeholders": {
+      "recorded": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "newItem": "新建事项",
+  "moreActions": "更多",
+  "yearReview": "年度回顾",
+  "yearReviewMenuBody": "年度报告与生活热力图",
+  "dataBackup": "数据备份",
+  "dataBackupMenuBody": "导出 / 导入 CSV 与 JSON",
+  "archivedItems": "已归档事项",
+  "archivedItemsCount": "共 {count} 件",
+  "@archivedItemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sortLongest": "最久没做",
+  "sortDueSoon": "即将到期",
+  "sortCategory": "按分类",
+  "recordToday": "记录今天",
+  "recordedForToday": "已记录「{name}」· 今天",
+  "@recordedForToday": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "alreadyRecordedToday": "今天已经记录过「{name}」",
+  "@alreadyRecordedToday": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recordAgain": "再记一次",
+  "homeEmptyTitle": "从一次记录开始",
+  "homeEmptyBody": "选几件偶尔会做的事，之后一键记录。\n你的数据只留在这台设备上。",
+  "startFromTemplates": "从模板开始",
+  "createOwnItem": "自己创建一件事",
+  "presetSheetTitle": "挑几件你会在意的事",
+  "presetSheetBody": "已自动带上合适的分类和期望间隔，之后都可以修改。",
+  "presetMeta": "约 {days} 天 · {category}",
+  "@presetMeta": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "chooseTemplates": "选择模板",
+  "addItemsCount": "添加 {count} 个事项",
+  "@addItemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cardNoRecords": "还没有记录过",
+  "cardFirstRecord": "第一次记录 · 再记一次看节奏",
+  "cardAverage": "平均 {days} 天",
+  "@cardAverage": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "cardThisYear": "今年 {count} 次",
+  "@cardThisYear": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cardTotal": "共 {count} 次",
+  "@cardTotal": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "nextExpected": "预计下次 {date} · {hint}",
+  "@nextExpected": {
+    "description": "hint 是 predictionInDays 或 predictionPassed",
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "MMMd"
+      },
+      "hint": {
+        "type": "String"
+      }
+    }
+  },
+  "justRecorded": "刚刚记录",
+  "record": "记录",
+  "@record": {
+    "description": "动词，卡片上的快速记录按钮"
+  },
+  "recorded": "已记录",
+  "notStarted": "还没开始",
+  "statusHidden": "只看记录，不设状态",
+  "statusNone": "还没记录",
+  "statusFresh": "刚刚开始",
+  "statusOnTrack": "在节奏里",
+  "statusDue": "差不多到时间了",
+  "statusOverdue": "有阵子没记录了",
+  "itemNotFound": "这件事已经不存在了",
+  "editItem": "编辑事项",
+  "restoreItem": "恢复事项",
+  "archiveItem": "归档事项",
+  "deleteItem": "删除事项",
+  "daysPassed": "已过 {days} 天",
+  "@daysPassed": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "referenceExpectedAndAverage": "期望 {expected} 天 · 平均 {average} 天",
+  "@referenceExpectedAndAverage": {
+    "placeholders": {
+      "expected": {
+        "type": "int"
+      },
+      "average": {
+        "type": "int"
+      }
+    }
+  },
+  "referenceExpected": "期望间隔 {days} 天",
+  "@referenceExpected": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "referenceAverage": "平常间隔约 {days} 天",
+  "@referenceAverage": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "intervalTrend": "间隔变化",
+  "intervalTrendBody": "两次记录之间隔了多久",
+  "intervalNeedsOneMore": "再记录一次，就能画出间隔曲线",
+  "intervalNeedsThree": "记录 3 次后，这里会出现你的节奏曲线",
+  "distribution": "记录分布",
+  "distributionLast12Months": "最近 12 个月",
+  "distributionByYear": "按年份",
+  "distributionEmpty": "有记录之后，这里会显示分布",
+  "byMonth": "按月",
+  "byYear": "按年",
+  "timeline": "时间轴",
+  "noRecordsYet": "还没有记录",
+  "timelineEmptyBody": "记录或补录第一次，时间轴会从这里开始。",
+  "addPastRecord": "补录一次",
+  "addPast": "补录",
+  "@addPast": {
+    "description": "窄按钮，补记过去某一天"
+  },
+  "itemArchived": "已归档「{name}」",
+  "@itemArchived": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteItemTitle": "删除这件事？",
+  "deleteItemBody": "「{name}」和它的全部记录都会被删除，无法恢复。",
+  "@deleteItemBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "totalRecords": "共 {count} 次记录",
+  "@totalRecords": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sinceLastTime": "距上次",
+  "lastTimeOn": "上次 {date}",
+  "@lastTimeOn": {
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "MMMd"
+      }
+    }
+  },
+  "expectedOn": "预计 {date} · {hint}",
+  "@expectedOn": {
+    "description": "hint 是 predictionInDays 或 predictionPassed",
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "MMMd"
+      },
+      "hint": {
+        "type": "String"
+      }
+    }
+  },
+  "stats": "数据",
+  "statsBody": "来自每一次记录",
+  "statTotal": "总次数",
+  "statAverage": "平均间隔",
+  "statShortest": "最短间隔",
+  "statLongest": "最长间隔",
+  "thisYear": "今年",
+  "totalCost": "总花费",
+  "statsNeedOneMore": "再记录一次，就能看到平均间隔。",
+  "trendFaster": "越来越频繁",
+  "trendSlower": "间隔在变长",
+  "trendSteady": "节奏稳定",
+  "nameRequired": "给这件事起个名字吧",
+  "expectedDaysInvalid": "期望间隔请填 1–3650 之间的整数",
+  "itemNameHint": "这件事叫什么？比如「理发」",
+  "icon": "图标",
+  "color": "颜色",
+  "category": "分类",
+  "custom": "自定义",
+  "customCategory": "自定义分类",
+  "customCategoryHint": "例如：毛孩子",
+  "expectedInterval": "期望间隔",
+  "expectedIntervalBody": "用来判断节奏，不是硬性提醒",
+  "showRhythmColor": "显示节奏颜色",
+  "showRhythmColorBody": "关掉后只记录，不给这件事上色",
+  "deleteThisItem": "删除这件事",
+  "restoreDefaultIcons": "恢复默认图标",
+  "defaultIconsRestored": "默认图标已恢复",
+  "removeIconTitle": "移除这个图标？",
+  "removeBuiltInIconBody": "「{emoji}」不再出现在候选里，已经用它的事项不受影响；之后可以点「恢复默认图标」找回。",
+  "@removeBuiltInIconBody": {
+    "placeholders": {
+      "emoji": {
+        "type": "String"
+      }
+    }
+  },
+  "removeCustomIconBody": "「{emoji}」不再出现在候选里，已经用它的事项不受影响。",
+  "@removeCustomIconBody": {
+    "placeholders": {
+      "emoji": {
+        "type": "String"
+      }
+    }
+  },
+  "iconRemoved": "已移除 {emoji}",
+  "@iconRemoved": {
+    "placeholders": {
+      "emoji": {
+        "type": "String"
+      }
+    }
+  },
+  "iconPickerHint": "长按图标可移除（内置图标移除后能找回）；再点一次已选的图标就不使用图标",
+  "noIcon": "不使用图标",
+  "longPressToRemove": "长按可移除",
+  "addCustomIcon": "添加自定义图标",
+  "customIconBody": "用系统的 emoji 键盘输入，或粘贴一个 emoji。",
+  "customIconHint": "例如 🎹",
+  "customIconInvalid": "请只输入一个 emoji 图标",
+  "customIconSuggestions": "也可以直接选一个：",
+  "newRecord": "记录一次",
+  "editRecord": "编辑记录",
+  "deleteRecord": "删除记录",
+  "deleteRecordTitle": "删除这条记录？",
+  "deleteRecordBody": "删除后无法恢复。",
+  "pickRecordDate": "选择记录日期",
+  "date": "日期",
+  "note": "备注",
+  "noteHint": "记点什么…（可选）",
+  "cost": "花费",
+  "costInvalid": "花费请填一个数字，比如 48",
+  "location": "地点",
+  "feeling": "这次感受",
+  "photo": "照片",
+  "addPhoto": "添加照片",
+  "changePhoto": "换一张",
+  "photoTooLarge": "图片有点大，换一张试试",
+  "photoReadFailed": "没能读取这张照片",
+  "saveRecord": "保存记录",
+  "saveChanges": "保存修改",
+  "archived": "已归档",
+  "archivedEmptyTitle": "还没有归档的事项",
+  "archivedEmptyBody": "在事项详情里，可以把不想看到的事先归档。",
+  "itemRestored": "已恢复「{name}」",
+  "@itemRestored": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "monthlyRhythm": "月度节奏",
+  "busiestMonth": "记录最多的是 {month}",
+  "@busiestMonth": {
+    "placeholders": {
+      "month": {
+        "type": "DateTime",
+        "format": "M 月",
+        "isCustomDateFormat": "true"
+      }
+    }
+  },
+  "monthlyRhythmBody": "按月份看记录分布",
+  "lifeHeatmap": "生活热力图",
+  "heatmapActiveDays": "{count} 天有记录",
+  "@heatmapActiveDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "heatmapLoadFailed": "热力图加载失败",
+  "heatmapLess": "少",
+  "heatmapMore": "多",
+  "compareNoPrevious": "去年还没有记录",
+  "compareSame": "和去年一样多",
+  "compareMore": "比去年多 {count} 次",
+  "@compareMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "compareFewer": "比去年少 {count} 次",
+  "@compareFewer": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "yearHeroEmpty": "这一年还没有记录，留给下次开始。",
+  "yearHeroSummary": "这一年，你记录了 {count} 次，走过 {days} 天。",
+  "@yearHeroSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "yearHeroBusiestMonth": "最常记录是 {month}",
+  "@yearHeroBusiestMonth": {
+    "placeholders": {
+      "month": {
+        "type": "DateTime",
+        "format": "M 月",
+        "isCustomDateFormat": "true"
+      }
+    }
+  },
+  "metricRecords": "记录次数",
+  "metricActiveDays": "活跃天数",
+  "metricItems": "涉及事项",
+  "ranking": "年度榜单",
+  "rankingBody": "按记录次数排序",
+  "rankingCount": "{count} 件事",
+  "@rankingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "spent": "花费 {amount}",
+  "@spent": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "yearEmptyTitle": "{year} 年还没有记录",
+  "@yearEmptyTitle": {
+    "placeholders": {
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "yearEmptySwitch": "切换到其他年份，或回到首页记录一次。",
+  "yearEmptyFirst": "记录几次之后，这里会长出你的年度报告和热力图。",
+  "jsonBackup": "JSON 备份",
+  "csvTable": "CSV 表格",
+  "charactersCount": "{count} 字符",
+  "@charactersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "copied": "{label} 已复制 · {size}",
+  "@copied": {
+    "description": "label 是 jsonBackup 或 csvTable",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "manualCopyTitle": "{label} · 手动复制",
+  "@manualCopyTitle": {
+    "description": "label 是 jsonBackup 或 csvTable",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "manualCopyBody": "自动复制没有成功，请全选下面的内容后手动复制。",
+  "clipboardUnreadable": "无法读取剪贴板，请改为手动粘贴",
+  "clipboardEmpty": "剪贴板里没有可导入的文本",
+  "pasteBackupTitle": "粘贴备份内容",
+  "pasteBackupHint": "把导出的 JSON 或 CSV 文本粘贴到这里",
+  "next": "下一步",
+  "importDetected": "检测到 {format} 备份",
+  "@importDetected": {
+    "description": "format 是 JSON 或 CSV",
+    "placeholders": {
+      "format": {
+        "type": "String"
+      }
+    }
+  },
+  "importMergeBody": "导入会合并到现有数据：同名同分类的事项会合并，完全相同的记录会自动跳过。",
+  "importAction": "导入",
+  "@importAction": {
+    "description": "动词，确认导入的按钮"
+  },
+  "importDone": "导入完成",
+  "done": "好",
+  "importItemsAdded": "新增 {count} 个事项",
+  "@importItemsAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importRecordsAdded": "导入 {count} 条记录",
+  "@importRecordsAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importRecordsSkipped": "跳过 {count} 条重复或无效记录",
+  "@importRecordsSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importFailed": "导入失败：{error}",
+  "@importFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "backupIntro": "所有数据只保存在这台设备上。导出一份备份，换机时再导入即可。",
+  "exportSection": "导出",
+  "importSection": "导入",
+  "fullBackup": "完整备份",
+  "fullBackupBody": "包含全部事项、记录和照片，适合换机迁移。",
+  "copyJson": "复制 JSON",
+  "recommended": "推荐",
+  "tableData": "表格数据",
+  "tableDataBody": "每条记录一行，可以用 Excel 或数字表格打开。",
+  "tableDataMeta": "不含照片与空事项",
+  "copyCsv": "复制 CSV",
+  "restoreFromClipboard": "从剪贴板恢复",
+  "restoreFromClipboardBody": "支持 JSON 与 CSV，导入后自动合并",
+  "importFromClipboard": "从剪贴板导入",
+  "pasteManually": "手动粘贴",
+  "importNote": "同名同分类的事项会合并；完全相同的记录会跳过，不会重复。导入不会删除现有数据。",
+  "backupAdvice": "建议定期导出 JSON 备份，存到备忘录、网盘或电脑里。",
+  "csvHeaderItem": "事项",
+  "@csvHeaderItem": {
+    "description": "CSV 表头，不能包含逗号；导入时会识别所有语言的表头"
+  },
+  "csvHeaderIcon": "图标",
+  "@csvHeaderIcon": {
+    "description": "CSV 表头，不能包含逗号；导入时会识别所有语言的表头"
+  },
+  "csvHeaderCategory": "分类",
+  "@csvHeaderCategory": {
+    "description": "CSV 表头，不能包含逗号；导入时会识别所有语言的表头"
+  },
+  "csvHeaderDate": "日期",
+  "@csvHeaderDate": {
+    "description": "CSV 表头，不能包含逗号；导入时会识别所有语言的表头"
+  },
+  "csvHeaderNote": "备注",
+  "@csvHeaderNote": {
+    "description": "CSV 表头，不能包含逗号；导入时会识别所有语言的表头"
+  },
+  "csvHeaderCost": "花费",
+  "@csvHeaderCost": {
+    "description": "CSV 表头，不能包含逗号；导入时会识别所有语言的表头"
+  },
+  "csvHeaderLocation": "地点",
+  "@csvHeaderLocation": {
+    "description": "CSV 表头，不能包含逗号；导入时会识别所有语言的表头"
+  },
+  "csvHeaderRating": "评分",
+  "@csvHeaderRating": {
+    "description": "CSV 表头，不能包含逗号；导入时会识别所有语言的表头"
+  },
+  "csvHeaderRecordedAt": "记录时间",
+  "@csvHeaderRecordedAt": {
+    "description": "CSV 表头，不能包含逗号；导入时会识别所有语言的表头"
+  },
+  "importErrorEmpty": "没有可导入的内容",
+  "importErrorInvalidJson": "JSON 格式不正确，请确认整段内容都复制完整",
+  "importErrorNotObject": "JSON 备份的顶层需要是一个对象",
+  "importErrorNewerVersion": "备份来自更新的版本，请先升级「上次」",
+  "importErrorNoItems": "备份里没有找到事项数据",
+  "importErrorInvalidItem": "第 {index} 个事项的格式不正确",
+  "@importErrorInvalidItem": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "importErrorItemWithoutName": "第 {index} 个事项缺少名称",
+  "@importErrorItemWithoutName": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "importErrorInvalidRecord": "第 {index} 条记录的格式不正确",
+  "@importErrorInvalidRecord": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "importErrorInvalidRecordDate": "第 {index} 条记录的日期不正确",
+  "@importErrorInvalidRecordDate": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "importErrorEmptyCsv": "CSV 里没有内容",
+  "importErrorMissingColumns": "CSV 需要包含「{item}」和「{date}」两列",
+  "@importErrorMissingColumns": {
+    "description": "item 与 date 是 csvHeaderItem 和 csvHeaderDate",
+    "placeholders": {
+      "item": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "importErrorInvalidRow": "第 {index} 行缺少事项名称或日期不正确",
+  "@importErrorInvalidRow": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "importErrorNoCsvRecords": "CSV 里没有可导入的记录",
+  "categoryPersonalCare": "个人护理",
+  "categoryHealth": "健康",
+  "categoryEntertainment": "娱乐",
+  "categorySocial": "社交",
+  "categoryHousework": "家务",
+  "categoryShopping": "购物",
+  "categoryOther": "其他",
+  "emojiNameHaircut": "理发",
+  "emojiNameTeethCleaning": "洗牙",
+  "emojiNameTravel": "旅行",
+  "emojiNameMovie": "看电影",
+  "emojiNameBigMeal": "吃大餐",
+  "emojiNameChangeSheets": "换床单",
+  "emojiNameDeepClean": "大扫除",
+  "emojiNameCallParents": "给父母打电话",
+  "emojiNameFriends": "朋友聚会",
+  "emojiNameBuyClothes": "买衣服",
+  "emojiNameCheckup": "体检",
+  "emojiNameDonateBlood": "献血",
+  "emojiNameRun": "跑步",
+  "emojiNameRead": "看书",
+  "emojiNamePlayGames": "打游戏",
+  "emojiNameMusic": "听音乐",
+  "emojiNameWalkDog": "遛狗",
+  "emojiNameFeedCat": "喂猫",
+  "emojiNameWaterPlants": "浇花",
+  "emojiNameCoffee": "喝咖啡",
+  "emojiNameDessert": "吃甜点",
+  "emojiNameGroceries": "逛超市",
+  "emojiNameLaundry": "洗衣服",
+  "emojiNameShower": "洗澡",
+  "emojiNameMedicine": "吃药",
+  "emojiNameSwim": "游泳",
+  "emojiNameHike": "爬山",
+  "emojiNamePaint": "画画",
+  "emojiNameBirthday": "过生日",
+  "emojiNamePackage": "收快递",
+  "emojiNamePack": "收拾行李",
+  "emojiNameWashCar": "洗车",
+  "emojiNamePodcast": "听播客",
+  "emojiNamePhotos": "拍照",
+  "emojiNameToothbrush": "换牙刷",
+  "emojiNameSkincare": "护肤",
+  "emojiNameManicure": "做美甲",
+  "emojiNameSleepEarly": "早睡",
+  "emojiNameTidyRoom": "整理房间",
+  "emojiNameAnniversary": "纪念日"
+}

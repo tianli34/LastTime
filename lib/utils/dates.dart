@@ -1,4 +1,4 @@
-const List<String> _weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+import '../l10n/l10n.dart';
 
 DateTime dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
 
@@ -30,32 +30,11 @@ DateTime parseIsoDate(String value) {
   );
 }
 
-String weekdayLabel(DateTime date) => _weekdays[(date.weekday - 1) % 7];
-
-String monthDay(DateTime date) => '${date.month}月${date.day}日';
-
-String fullDate(DateTime date) => '${date.year}年${date.month}月${date.day}日';
-
-String shortDate(DateTime date) => '${date.month}.${date.day}';
-
-String yearMonth(DateTime date) => '${date.year}年${date.month}月';
-
-String dateWithWeekday(DateTime date) =>
-    '${fullDate(date)} · ${weekdayLabel(date)}';
-
-String greetingDate(DateTime date) =>
-    '${monthDay(date)} · ${weekdayLabel(date)}';
-
-String relativeDay(DateTime date, DateTime today) {
-  final diff = daysBetween(date, today);
-  if (diff == 0) return '今天';
-  if (diff == 1) return '昨天';
-  if (diff > 1) return '$diff 天前';
-  return monthDay(date);
-}
+/// 花费没有记录币种，统一按人民币显示，不随界面语言换符号。
+const String currencySymbol = '¥';
 
 String formatMoney(double value) {
-  if (value == 0) return '¥0';
+  if (value == 0) return '${currencySymbol}0';
   final isWhole = value == value.roundToDouble();
   var fixed = isWhole ? value.toStringAsFixed(0) : value.toStringAsFixed(2);
   if (!isWhole) {
@@ -69,20 +48,11 @@ String formatMoney(double value) {
     buffer.write(intPart[i]);
   }
   if (parts.length > 1) buffer.write('.${parts[1]}');
-  return '¥$buffer';
+  return '$currencySymbol$buffer';
 }
 
-String formatDays(num days) {
-  final rounded = days.round();
-  return '$rounded 天';
-}
-
-String predictionHint(int days) {
-  if (days > 1) return '大约 $days 天后';
-  if (days == 1) return '大约明天';
-  if (days == 0) return '大约今天';
-  return '已到预计时间';
-}
+String predictionHint(AppLocalizations l10n, int days) =>
+    days < 0 ? l10n.predictionPassed : l10n.predictionInDays(days);
 
 String formatCostInput(double? cost) {
   if (cost == null) return '';

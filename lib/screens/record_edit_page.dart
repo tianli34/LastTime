@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../data/presets.dart';
+import '../l10n/l10n.dart';
 import '../models/item.dart';
 import '../models/item_record.dart';
 import '../state/app_state.dart';
@@ -69,9 +71,9 @@ class _RecordEditPageState extends State<RecordEditPage> {
       initialDate: _date,
       firstDate: DateTime(2000),
       lastDate: todayOnly(),
-      helpText: '选择记录日期',
-      cancelText: '取消',
-      confirmText: '确定',
+      helpText: context.l10n.pickRecordDate,
+      cancelText: context.l10n.cancel,
+      confirmText: context.l10n.confirm,
     );
     if (picked != null && mounted) {
       setState(() => _date = dateOnly(picked));
@@ -89,14 +91,14 @@ class _RecordEditPageState extends State<RecordEditPage> {
       );
       if (file == null) return;
       final bytes = await file.readAsBytes();
+      if (!mounted) return;
       if (bytes.length > 6 * 1024 * 1024) {
-        _toast('图片有点大，换一张试试');
+        _toast(context.l10n.photoTooLarge);
         return;
       }
-      if (!mounted) return;
       setState(() => _photoBase64 = base64Encode(bytes));
     } catch (_) {
-      _toast('没能读取这张照片');
+      if (mounted) _toast(context.l10n.photoReadFailed);
     } finally {
       if (mounted) setState(() => _pickingPhoto = false);
     }
@@ -109,7 +111,7 @@ class _RecordEditPageState extends State<RecordEditPage> {
     if (costText.isNotEmpty) {
       cost = double.tryParse(costText);
       if (cost == null || cost < 0) {
-        _toast('花费请填一个数字，比如 48');
+        _toast(context.l10n.costInvalid);
         return;
       }
     }
@@ -145,17 +147,17 @@ class _RecordEditPageState extends State<RecordEditPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('删除这条记录？'),
-        content: const Text('删除后无法恢复。'),
+        title: Text(context.l10n.deleteRecordTitle),
+        content: Text(context.l10n.deleteRecordBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
+            child: Text(context.l10n.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: TextButton.styleFrom(foregroundColor: AppColors.ember),
-            child: const Text('删除'),
+            child: Text(context.l10n.delete),
           ),
         ],
       ),
@@ -182,13 +184,13 @@ class _RecordEditPageState extends State<RecordEditPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isEditing ? '编辑记录' : '记录一次'),
+        title: Text(_isEditing ? context.l10n.editRecord : context.l10n.newRecord),
         actions: [
           if (_isEditing)
             IconButton(
               onPressed: _delete,
               icon: const Icon(Icons.delete_outline_rounded),
-              tooltip: '删除记录',
+              tooltip: context.l10n.deleteRecord,
               color: AppColors.ember,
             ),
         ],
@@ -224,7 +226,7 @@ class _RecordEditPageState extends State<RecordEditPage> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          widget.item.category,
+                          categoryLabel(context.l10n, widget.item.category),
                           style: const TextStyle(
                             fontSize: 11.5,
                             color: AppColors.muted,
@@ -266,16 +268,16 @@ class _RecordEditPageState extends State<RecordEditPage> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
-                                    '日期',
-                                    style: TextStyle(
+                                  Text(
+                                    context.l10n.date,
+                                    style: const TextStyle(
                                       fontSize: 11,
                                       color: AppColors.muted,
                                     ),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    dateWithWeekday(_date),
+                                    context.l10n.fullDateWeekday(_date, _date),
                                     style: const TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w700,
@@ -296,13 +298,14 @@ class _RecordEditPageState extends State<RecordEditPage> {
                     const SizedBox(height: 12),
                     Wrap(
                       spacing: 8,
+                      runSpacing: 8,
                       children: [
                         for (var offset = 0; offset < 3; offset++)
                           _DateChip(
                             label: switch (offset) {
-                              0 => '今天',
-                              1 => '昨天',
-                              _ => '前天',
+                              0 => context.l10n.today,
+                              1 => context.l10n.yesterday,
+                              _ => context.l10n.dayBeforeYesterday,
                             },
                             selected: isSameDay(
                               _date,
@@ -323,14 +326,14 @@ class _RecordEditPageState extends State<RecordEditPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const _Label(text: '备注'),
+                    _Label(text: context.l10n.note),
                     const SizedBox(height: 8),
                     TextField(
                       controller: _noteController,
                       minLines: 2,
                       maxLines: 4,
-                      decoration: const InputDecoration(
-                        hintText: '记点什么…（可选）',
+                      decoration: InputDecoration(
+                        hintText: context.l10n.noteHint,
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -341,7 +344,7 @@ class _RecordEditPageState extends State<RecordEditPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const _Label(text: '花费'),
+                              _Label(text: context.l10n.cost),
                               const SizedBox(height: 8),
                               TextField(
                                 controller: _costController,
@@ -350,7 +353,7 @@ class _RecordEditPageState extends State<RecordEditPage> {
                                 ),
                                 decoration: const InputDecoration(
                                   hintText: '0',
-                                  prefixText: '¥ ',
+                                  prefixText: '$currencySymbol ',
                                 ),
                               ),
                             ],
@@ -361,12 +364,12 @@ class _RecordEditPageState extends State<RecordEditPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const _Label(text: '地点'),
+                              _Label(text: context.l10n.location),
                               const SizedBox(height: 8),
                               TextField(
                                 controller: _locationController,
-                                decoration: const InputDecoration(
-                                  hintText: '可选',
+                                decoration: InputDecoration(
+                                  hintText: context.l10n.optional,
                                 ),
                               ),
                             ],
@@ -385,7 +388,9 @@ class _RecordEditPageState extends State<RecordEditPage> {
                   children: [
                     Row(
                       children: [
-                        const Expanded(child: _Label(text: '这次感受')),
+                        Expanded(
+                          child: _Label(text: context.l10n.feeling),
+                        ),
                         if (_rating != null)
                           Text(
                             '$_rating / 5',
@@ -410,7 +415,7 @@ class _RecordEditPageState extends State<RecordEditPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const _Label(text: '照片'),
+                    _Label(text: context.l10n.photo),
                     const SizedBox(height: 10),
                     if (_photoBase64 != null)
                       Stack(
@@ -476,18 +481,18 @@ class _RecordEditPageState extends State<RecordEditPage> {
                                     ),
                                   ),
                                 )
-                              : const Column(
+                              : Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Icon(
+                                    const Icon(
                                       Icons.add_a_photo_outlined,
                                       size: 21,
                                       color: AppColors.inkSoft,
                                     ),
-                                    SizedBox(height: 6),
+                                    const SizedBox(height: 6),
                                     Text(
-                                      '添加照片',
-                                      style: TextStyle(
+                                      context.l10n.addPhoto,
+                                      style: const TextStyle(
                                         fontSize: 11,
                                         color: AppColors.inkSoft,
                                       ),
@@ -502,7 +507,7 @@ class _RecordEditPageState extends State<RecordEditPage> {
                         child: TextButton.icon(
                           onPressed: _pickingPhoto ? null : _pickPhoto,
                           icon: const Icon(Icons.autorenew_rounded, size: 16),
-                          label: const Text('换一张'),
+                          label: Text(context.l10n.changePhoto),
                           style: TextButton.styleFrom(
                             minimumSize: Size.zero,
                             padding: const EdgeInsets.symmetric(
@@ -546,7 +551,9 @@ class _RecordEditPageState extends State<RecordEditPage> {
                               color: AppColors.paper,
                             ),
                           )
-                        : Text(_isEditing ? '保存修改' : '保存记录'),
+                        : Text(_isEditing
+                                ? context.l10n.saveChanges
+                                : context.l10n.saveRecord),
                   ),
                 ),
               ),

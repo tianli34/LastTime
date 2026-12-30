@@ -29,11 +29,19 @@ class AppDatabase {
     )
   ''';
 
+  /// 应用设置，一行一项，没有记录就是默认值。
+  static const _createSettingsTable = '''
+    CREATE TABLE IF NOT EXISTS settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    )
+  ''';
+
   static Future<Database> open() {
     return platformDatabaseFactory.openDatabase(
       _fileName,
       options: OpenDatabaseOptions(
-        version: 4,
+        version: 5,
         onConfigure: (db) async {
           await db.execute('PRAGMA foreign_keys = ON');
         },
@@ -71,6 +79,7 @@ class AppDatabase {
           await db.execute(_createCategoryUsageTable);
           await db.execute(_createEmojiUsageTable);
           await db.execute(_createHiddenEmojiTable);
+          await db.execute(_createSettingsTable);
         },
         onUpgrade: (db, oldVersion, newVersion) async {
           // v1 的数据库没有分类使用记录表，老数据里的自定义分类
@@ -87,6 +96,10 @@ class AppDatabase {
           // 老数据没有隐藏过任何内置图标，空表即可。
           if (oldVersion < 4) {
             await db.execute(_createHiddenEmojiTable);
+          }
+          // v5 之前没有应用设置；空表即代表全部用默认值，界面语言跟随系统。
+          if (oldVersion < 5) {
+            await db.execute(_createSettingsTable);
           }
         },
       ),

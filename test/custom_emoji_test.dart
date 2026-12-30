@@ -1,13 +1,18 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:last_time/data/presets.dart';
+import 'package:last_time/l10n/l10n.dart';
 import 'package:last_time/models/emoji_usage.dart';
 import 'package:last_time/utils/emoji_input.dart';
 
 void main() {
+  final zh = lookupAppLocalizations(const Locale('zh'));
+
   group('nameForEmojiSelection', () {
     test('名称还空着时，首次选图标带入默认名称', () {
       expect(
         nameForEmojiSelection(
+          zh,
           emoji: '💇',
           currentName: '',
           autoFilledName: null,
@@ -16,6 +21,7 @@ void main() {
       );
       expect(
         nameForEmojiSelection(
+          zh,
           emoji: '🦷',
           currentName: '   ',
           autoFilledName: null,
@@ -27,6 +33,7 @@ void main() {
     test('名称还是上一个图标带入的原样内容时，切换图标也跟着换', () {
       expect(
         nameForEmojiSelection(
+          zh,
           emoji: '🦷',
           currentName: '理发',
           autoFilledName: '理发',
@@ -38,6 +45,7 @@ void main() {
     test('用户自己写过的名字不会被图标覆盖', () {
       expect(
         nameForEmojiSelection(
+          zh,
           emoji: '🦷',
           currentName: '陪妈妈看牙',
           autoFilledName: null,
@@ -46,6 +54,7 @@ void main() {
       );
       expect(
         nameForEmojiSelection(
+          zh,
           emoji: '🦷',
           currentName: '陪妈妈看牙',
           autoFilledName: '理发',
@@ -57,6 +66,7 @@ void main() {
     test('换成没有默认名称的自定义图标时，撤掉自动带入的名字', () {
       expect(
         nameForEmojiSelection(
+          zh,
           emoji: '🎹',
           currentName: '理发',
           autoFilledName: '理发',

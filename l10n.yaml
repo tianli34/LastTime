@@ -1,0 +1,8 @@
+# 界面文案在 lib/l10n/*.arb，app_zh.arb 是模板；同目录下的 app_localizations*.dart 是生成的，不要手改。
+# 改完 ARB 后运行 `flutter gen-l10n` 重新生成（flutter run / build 也会自动执行）。
+# 新增语言只要加一个 app_<语言>.arb，应用内的语言列表会自动列出它；
+# 桌面上的应用名和 iOS 权限说明不走 ARB，在 android 的 values-*/strings.xml 和 ios 的 InfoPlist.strings 里。
+arb-dir: lib/l10n
+template-arb-file: app_zh.arb
+output-localization-file: app_localizations.dart
+nullable-getter: false

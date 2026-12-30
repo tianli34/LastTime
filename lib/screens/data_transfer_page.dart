@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../data/data_transfer.dart';
+import '../l10n/l10n.dart';
 import '../state/app_state.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_card.dart';
@@ -20,13 +21,14 @@ class _DataTransferPageState extends State<DataTransferPage> {
   Future<void> _copyJson() async {
     final state = context.read<AppState>();
     final text = DataTransfer.encodeJson(state.items, state.allRecords);
-    await _copy(text, 'JSON 备份');
+    await _copy(text, context.l10n.jsonBackup);
   }
 
   Future<void> _copyCsv() async {
     final state = context.read<AppState>();
-    final text = DataTransfer.encodeCsv(state.items, state.allRecords);
-    await _copy(text, 'CSV 表格');
+    final l10n = context.l10n;
+    final text = DataTransfer.encodeCsv(state.items, state.allRecords, l10n);
+    await _copy(text, l10n.csvTable);
   }
 
   Future<void> _copy(String text, String label) async {
@@ -41,25 +43,25 @@ class _DataTransferPageState extends State<DataTransferPage> {
     }
     if (!mounted) return;
     final size = text.length < 1024
-        ? '${text.length} 字符'
+        ? context.l10n.charactersCount(text.length)
         : '${(text.length / 1024).toStringAsFixed(1)} KB';
-    _snack('$label 已复制 · $size');
+    _snack(context.l10n.copied(label, size));
   }
 
   Future<void> _showManualCopy(String text, String label) {
     return showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('$label · 手动复制'),
+        title: Text(context.l10n.manualCopyTitle(label)),
         content: SizedBox(
           width: 480,
           height: 300,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                '自动复制没有成功，请全选下面的内容后手动复制。',
-                style: TextStyle(
+              Text(
+                context.l10n.manualCopyBody,
+                style: const TextStyle(
                   fontSize: 12,
                   color: AppColors.inkSoft,
                 ),
@@ -92,7 +94,7 @@ class _DataTransferPageState extends State<DataTransferPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('关闭'),
+            child: Text(context.l10n.close),
           ),
         ],
       ),
@@ -107,14 +109,14 @@ class _DataTransferPageState extends State<DataTransferPage> {
       ).timeout(const Duration(seconds: 3));
       text = data?.text ?? '';
     } catch (_) {
-      _snack('无法读取剪贴板，请改为手动粘贴');
-      return;
-    }
-    if (text.trim().isEmpty) {
-      _snack('剪贴板里没有可导入的文本');
+      if (mounted) _snack(context.l10n.clipboardUnreadable);
       return;
     }
     if (!mounted) return;
+    if (text.trim().isEmpty) {
+      _snack(context.l10n.clipboardEmpty);
+      return;
+    }
     await _previewImport(text);
   }
 
@@ -123,7 +125,7 @@ class _DataTransferPageState extends State<DataTransferPage> {
     final text = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('粘贴备份内容'),
+        title: Text(context.l10n.pasteBackupTitle),
         content: SizedBox(
           width: 460,
           child: TextField(
@@ -131,19 +133,19 @@ class _DataTransferPageState extends State<DataTransferPage> {
             maxLines: 10,
             autofocus: true,
             onChanged: (input) => textValue = input,
-            decoration: const InputDecoration(
-              hintText: '把导出的 JSON 或 CSV 文本粘贴到这里',
+            decoration: InputDecoration(
+              hintText: context.l10n.pasteBackupHint,
             ),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('取消'),
+            child: Text(context.l10n.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(textValue),
-            child: const Text('下一步'),
+            child: Text(context.l10n.next),
           ),
         ],
       ),
@@ -157,29 +159,32 @@ class _DataTransferPageState extends State<DataTransferPage> {
     try {
       bundle = DataTransfer.parse(raw);
     } on DataTransferException catch (error) {
-      _snack(error.message);
+      _snack(error.messageIn(context.l10n));
       return;
     }
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('检测到 ${bundle.format} 备份'),
+        title: Text(context.l10n.importDetected(bundle.format)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '${bundle.items.length} 个事项 · ${bundle.records.length} 条记录',
+              context.l10n.itemsAndRecords(
+                bundle.items.length,
+                bundle.records.length,
+              ),
               style: const TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 10),
-            const Text(
-              '导入会合并到现有数据：同名同分类的事项会合并，完全相同的记录会自动跳过。',
-              style: TextStyle(
+            Text(
+              context.l10n.importMergeBody,
+              style: const TextStyle(
                 fontSize: 12.5,
                 height: 1.6,
                 color: AppColors.inkSoft,
@@ -190,11 +195,11 @@ class _DataTransferPageState extends State<DataTransferPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
+            child: Text(context.l10n.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('导入'),
+            child: Text(context.l10n.importAction),
           ),
         ],
       ),
@@ -209,18 +214,18 @@ class _DataTransferPageState extends State<DataTransferPage> {
       await showDialog<void>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('导入完成'),
+          title: Text(context.l10n.importDone),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('新增 ${outcome.itemsAdded} 个事项'),
+              Text(context.l10n.importItemsAdded(outcome.itemsAdded)),
               const SizedBox(height: 4),
-              Text('导入 ${outcome.recordsAdded} 条记录'),
+              Text(context.l10n.importRecordsAdded(outcome.recordsAdded)),
               if (outcome.recordsSkipped > 0) ...[
                 const SizedBox(height: 4),
                 Text(
-                  '跳过 ${outcome.recordsSkipped} 条重复或无效记录',
+                  context.l10n.importRecordsSkipped(outcome.recordsSkipped),
                   style: const TextStyle(color: AppColors.muted),
                 ),
               ],
@@ -229,13 +234,13 @@ class _DataTransferPageState extends State<DataTransferPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('好'),
+              child: Text(context.l10n.done),
             ),
           ],
         ),
       );
     } catch (error) {
-      _snack('导入失败：$error');
+      if (mounted) _snack(context.l10n.importFailed('$error'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -257,7 +262,7 @@ class _DataTransferPageState extends State<DataTransferPage> {
     final hasRecords = recordCount > 0;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('数据备份')),
+      appBar: AppBar(title: Text(context.l10n.dataBackup)),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
@@ -278,7 +283,7 @@ class _DataTransferPageState extends State<DataTransferPage> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        '所有数据只保存在这台设备上。导出一份备份，换机时再导入即可。',
+                        context.l10n.backupIntro,
                         style: TextStyle(
                           fontSize: 12.5,
                           height: 1.6,
@@ -290,15 +295,15 @@ class _DataTransferPageState extends State<DataTransferPage> {
                 ),
               ),
               const SizedBox(height: 24),
-              const _SectionLabel('导出'),
+              _SectionLabel(context.l10n.exportSection),
               const SizedBox(height: 10),
               _ExportCard(
                 badge: 'JSON',
                 badgeColor: AppColors.sage,
-                title: '完整备份',
-                description: '包含全部事项、记录和照片，适合换机迁移。',
-                meta: '$itemCount 个事项 · $recordCount 条记录',
-                actionLabel: '复制 JSON',
+                title: context.l10n.fullBackup,
+                description: context.l10n.fullBackupBody,
+                meta: context.l10n.itemsAndRecords(itemCount, recordCount),
+                actionLabel: context.l10n.copyJson,
                 recommended: true,
                 onPressed: hasItems ? _copyJson : null,
               ),
@@ -306,14 +311,14 @@ class _DataTransferPageState extends State<DataTransferPage> {
               _ExportCard(
                 badge: 'CSV',
                 badgeColor: AppColors.amber,
-                title: '表格数据',
-                description: '每条记录一行，可以用 Excel 或数字表格打开。',
-                meta: '不含照片与空事项',
-                actionLabel: '复制 CSV',
+                title: context.l10n.tableData,
+                description: context.l10n.tableDataBody,
+                meta: context.l10n.tableDataMeta,
+                actionLabel: context.l10n.copyCsv,
                 onPressed: hasRecords ? _copyCsv : null,
               ),
               const SizedBox(height: 26),
-              const _SectionLabel('导入'),
+              _SectionLabel(context.l10n.importSection),
               const SizedBox(height: 10),
               AppCard(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
@@ -336,21 +341,21 @@ class _DataTransferPageState extends State<DataTransferPage> {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '从剪贴板恢复',
-                                style: TextStyle(
+                                context.l10n.restoreFromClipboard,
+                                style: const TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              SizedBox(height: 3),
+                              const SizedBox(height: 3),
                               Text(
-                                '支持 JSON 与 CSV，导入后自动合并',
-                                style: TextStyle(
+                                context.l10n.restoreFromClipboardBody,
+                                style: const TextStyle(
                                   fontSize: 11.5,
                                   color: AppColors.muted,
                                 ),
@@ -368,7 +373,7 @@ class _DataTransferPageState extends State<DataTransferPage> {
                           child: FilledButton.icon(
                             onPressed: _busy ? null : _importFromClipboard,
                             icon: const Icon(Icons.paste_rounded, size: 18),
-                            label: const Text('从剪贴板导入'),
+                            label: Text(context.l10n.importFromClipboard),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -376,15 +381,15 @@ class _DataTransferPageState extends State<DataTransferPage> {
                           flex: 2,
                           child: OutlinedButton(
                             onPressed: _busy ? null : _manualImport,
-                            child: const Text('手动粘贴'),
+                            child: Text(context.l10n.pasteManually),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 12),
-                    const Text(
-                      '同名同分类的事项会合并；完全相同的记录会跳过，不会重复。导入不会删除现有数据。',
-                      style: TextStyle(
+                    Text(
+                      context.l10n.importNote,
+                      style: const TextStyle(
                         fontSize: 11.5,
                         height: 1.6,
                         color: AppColors.muted,
@@ -394,10 +399,10 @@ class _DataTransferPageState extends State<DataTransferPage> {
                 ),
               ),
               const SizedBox(height: 26),
-              const Text(
-                '建议定期导出 JSON 备份，存到备忘录、网盘或电脑里。',
+              Text(
+                context.l10n.backupAdvice,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 11.5, color: AppColors.muted),
+                style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
               ),
             ],
           ),
@@ -457,57 +462,69 @@ class _ExportCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                decoration: BoxDecoration(
-                  color: badgeColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  badge,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.4,
-                    color: badgeColor,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              if (recommended) ...[
-                const SizedBox(width: 8),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: AppColors.claySoft,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: const Text(
-                    '推荐',
-                    style: TextStyle(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.clayDeep,
+          // 标题和说明放得下就分列两端，放不下时说明换到下一行。
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: badgeColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        badge,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.4,
+                          color: badgeColor,
+                        ),
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 10),
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (recommended) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding:
+                            const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: AppColors.claySoft,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          context.l10n.recommended,
+                          style: const TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.clayDeep,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                Text(
+                  meta,
+                  style: const TextStyle(fontSize: 10.5, color: AppColors.muted),
                 ),
               ],
-              const Spacer(),
-              Text(
-                meta,
-                style: const TextStyle(fontSize: 10.5, color: AppColors.muted),
-              ),
-            ],
+            ),
           ),
           const SizedBox(height: 8),
           Text(

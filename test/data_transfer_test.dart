@@ -1,5 +1,7 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:last_time/data/data_transfer.dart';
+import 'package:last_time/l10n/l10n.dart';
 import 'package:last_time/models/item.dart';
 import 'package:last_time/models/item_record.dart';
 
@@ -34,6 +36,9 @@ final _records = [
 ];
 
 void main() {
+  final zh = lookupAppLocalizations(const Locale('zh'));
+  final en = lookupAppLocalizations(const Locale('en'));
+
   test('JSON 导出后可以完整解析', () {
     final text = DataTransfer.encodeJson([_item], _records);
     final bundle = DataTransfer.parse(text);
@@ -57,7 +62,7 @@ void main() {
   });
 
   test('CSV 导出后可以还原引号、逗号与换行', () {
-    final text = DataTransfer.encodeCsv([_item], _records);
+    final text = DataTransfer.encodeCsv([_item], _records, zh);
     final bundle = DataTransfer.parse(text);
 
     expect(bundle.format, 'CSV');
@@ -74,6 +79,42 @@ void main() {
     expect(second.note, '带"引号", 还有逗号\n和换行');
     expect(second.createdAt, DateTime(2026, 11, 1, 10));
     expect(bundle.records.first.record.cost, 35);
+  });
+
+  test('每种语言导出的 CSV 都能导回来，内置分类还原成同一个存储值', () {
+    for (final l10n in allLocalizations) {
+      final text = DataTransfer.encodeCsv([_item], _records, l10n);
+      final bundle = DataTransfer.parse(text);
+      final item = bundle.items.single.item;
+      final record = bundle.records.first.record;
+      expect(item.emoji, '💇', reason: l10n.localeName);
+      expect(item.category, '个人护理', reason: l10n.localeName);
+      expect(record.date, DateTime(2026, 10, 26), reason: l10n.localeName);
+      expect(record.note, '剪短一点，顺便聊了聊', reason: l10n.localeName);
+      expect(record.cost, 35, reason: l10n.localeName);
+      expect(record.location, '楼下', reason: l10n.localeName);
+      expect(record.rating, 4, reason: l10n.localeName);
+      expect(
+        record.createdAt,
+        DateTime(2026, 10, 26, 18, 30),
+        reason: l10n.localeName,
+      );
+    }
+  });
+
+  test('英文 CSV 的表头和内置分类是英文，预设事项照样能认出来', () {
+    final text = DataTransfer.encodeCsv([_item], _records, en);
+    expect(
+      text.split('\n').first,
+      'Item,Icon,Category,Date,Note,Cost,Location,Rating,Recorded at',
+    );
+    expect(text, contains('理发,💇,Personal care,2026-10-26'));
+
+    const csv = 'name,date\nHaircut,2026-01-05\n';
+    final item = DataTransfer.parse(csv).items.single.item;
+    expect(item.emoji, '💇');
+    expect(item.expectedDays, 30);
+    expect(item.category, '其他');
   });
 
   test('CSV 可以按名称与分类聚合成事项', () {
@@ -103,7 +144,7 @@ void main() {
       () => DataTransfer.parse(json),
       throwsA(
         isA<DataTransferException>().having(
-          (error) => error.message,
+          (error) => error.messageIn(zh),
           'message',
           contains('升级'),
         ),

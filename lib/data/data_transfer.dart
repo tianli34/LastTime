@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../l10n/l10n.dart';
 import '../models/item.dart';
 import '../models/item_record.dart';
 import '../theme/app_colors.dart';
@@ -7,12 +8,13 @@ import '../utils/dates.dart';
 import 'presets.dart';
 
 class DataTransferException implements Exception {
-  DataTransferException(this.message);
+  DataTransferException(this.messageIn);
 
-  final String message;
+  /// 解析时不知道界面语言，等到展示时再取对应语言的提示。
+  final String Function(AppLocalizations l10n) messageIn;
 
   @override
-  String toString() => message;
+  String toString() => messageIn(allLocalizations.first);
 }
 
 class ImportItem {
@@ -57,18 +59,6 @@ class DataTransfer {
   static const jsonFormat = 'last_time.backup';
   static const schemaVersion = 1;
 
-  static const _csvHeaders = [
-    '事项',
-    '图标',
-    '分类',
-    '日期',
-    '备注',
-    '花费',
-    '地点',
-    '评分',
-    '记录时间',
-  ];
-
   static String encodeJson(
     List<Item> items,
     List<ItemRecord> records, {
@@ -112,12 +102,30 @@ class DataTransfer {
     };
   }
 
-  static String encodeCsv(List<Item> items, List<ItemRecord> records) {
+  /// CSV 是给人看的，表头和内置分类都跟随界面语言；导入时各种语言都认得。
+  static String encodeCsv(
+    List<Item> items,
+    List<ItemRecord> records,
+    AppLocalizations l10n,
+  ) {
     final itemsById = {
       for (final item in items)
         if (item.id != null) item.id!: item,
     };
-    final buffer = StringBuffer()..writeln(_csvHeaders.join(','));
+    final buffer = StringBuffer()
+      ..writeln(
+        [
+          l10n.csvHeaderItem,
+          l10n.csvHeaderIcon,
+          l10n.csvHeaderCategory,
+          l10n.csvHeaderDate,
+          l10n.csvHeaderNote,
+          l10n.csvHeaderCost,
+          l10n.csvHeaderLocation,
+          l10n.csvHeaderRating,
+          l10n.csvHeaderRecordedAt,
+        ].join(','),
+      );
     for (final record in records) {
       final item = itemsById[record.itemId];
       if (item == null) continue;
@@ -125,7 +133,7 @@ class DataTransfer {
         [
           _csvCell(item.name),
           _csvCell(item.emoji),
-          _csvCell(item.category),
+          _csvCell(categoryLabel(l10n, item.category)),
           isoDate(record.date),
           _csvCell(record.note),
           record.cost == null ? '' : formatCostInput(record.cost),
@@ -149,7 +157,7 @@ class DataTransfer {
   static ImportBundle parse(String raw) {
     final text = raw.trim();
     if (text.isEmpty) {
-      throw DataTransferException('没有可导入的内容');
+      throw DataTransferException((l10n) => l10n.importErrorEmpty);
     }
     if (text.startsWith('{') || text.startsWith('[')) {
       return decodeJson(text);
@@ -162,18 +170,18 @@ class DataTransfer {
     try {
       decoded = jsonDecode(raw);
     } catch (_) {
-      throw DataTransferException('JSON 格式不正确，请确认整段内容都复制完整');
+      throw DataTransferException((l10n) => l10n.importErrorInvalidJson);
     }
     if (decoded is! Map) {
-      throw DataTransferException('JSON 备份的顶层需要是一个对象');
+      throw DataTransferException((l10n) => l10n.importErrorNotObject);
     }
     final version = decoded['version'];
     if (version is num && version > schemaVersion) {
-      throw DataTransferException('备份来自更新的版本，请先升级「上次」');
+      throw DataTransferException((l10n) => l10n.importErrorNewerVersion);
     }
     final rawItems = decoded['items'];
     if (rawItems is! List) {
-      throw DataTransferException('备份里没有找到事项数据');
+      throw DataTransferException((l10n) => l10n.importErrorNoItems);
     }
 
     final items = <ImportItem>[];
@@ -181,13 +189,17 @@ class DataTransfer {
     for (var index = 0; index < rawItems.length; index++) {
       final map = rawItems[index];
       if (map is! Map) {
-        throw DataTransferException('第 ${index + 1} 个事项的格式不正确');
+        throw DataTransferException(
+          (l10n) => l10n.importErrorInvalidItem(index + 1),
+        );
       }
       final name = _textOrNull(map['name']);
       if (name == null) {
-        throw DataTransferException('第 ${index + 1} 个事项缺少名称');
+        throw DataTransferException(
+          (l10n) => l10n.importErrorItemWithoutName(index + 1),
+        );
       }
-      final category = _textOrNull(map['category']) ?? '其他';
+      final category = _textOrNull(map['category']) ?? fallbackCategory;
       final sourceId = map['id'];
       var key = sourceId == null ? 'item:$index' : 'id:$sourceId';
       var suffix = 1;
@@ -219,11 +231,15 @@ class DataTransfer {
       for (var index = 0; index < rawRecords.length; index++) {
         final map = rawRecords[index];
         if (map is! Map) {
-          throw DataTransferException('第 ${index + 1} 条记录的格式不正确');
+          throw DataTransferException(
+            (l10n) => l10n.importErrorInvalidRecord(index + 1),
+          );
         }
         final date = _parseDate(map['date']);
         if (date == null) {
-          throw DataTransferException('第 ${index + 1} 条记录的日期不正确');
+          throw DataTransferException(
+            (l10n) => l10n.importErrorInvalidRecordDate(index + 1),
+          );
         }
         final sourceItemId = map['item_id'] ?? map['itemId'];
         records.add(
@@ -253,32 +269,47 @@ class DataTransfer {
   static ImportBundle decodeCsv(String raw) {
     final rows = _parseCsv(raw.replaceFirst('\uFEFF', ''));
     if (rows.isEmpty) {
-      throw DataTransferException('CSV 里没有内容');
+      throw DataTransferException((l10n) => l10n.importErrorEmptyCsv);
     }
-    final header = [for (final cell in rows.first) cell.trim()];
+    final header = [for (final cell in rows.first) cell.trim().toLowerCase()];
     final columnIndex = <String, int>{
       for (var index = 0; index < header.length; index++) header[index]: index,
     };
-    int? column(List<String> names) {
-      for (final name in names) {
-        final index = columnIndex[name];
+    int? column(
+      String Function(AppLocalizations l10n) exportedHeader,
+      List<String> aliases,
+    ) {
+      for (final name in [
+        ...allLocalizations.map(exportedHeader),
+        ...aliases,
+      ]) {
+        final index = columnIndex[name.toLowerCase()];
         if (index != null) return index;
       }
       return null;
     }
 
-    final nameColumn = column(['事项', '名称', 'name']);
-    final dateColumn = column(['日期', 'date']);
+    final nameColumn = column((l10n) => l10n.csvHeaderItem, ['名称', 'name']);
+    final dateColumn = column((l10n) => l10n.csvHeaderDate, const []);
     if (nameColumn == null || dateColumn == null) {
-      throw DataTransferException('CSV 需要包含「事项」和「日期」两列');
+      throw DataTransferException(
+        (l10n) => l10n.importErrorMissingColumns(
+          l10n.csvHeaderItem,
+          l10n.csvHeaderDate,
+        ),
+      );
     }
-    final emojiColumn = column(['图标', 'emoji']);
-    final categoryColumn = column(['分类', 'category']);
-    final noteColumn = column(['备注', 'note']);
-    final costColumn = column(['花费', '费用', 'cost']);
-    final locationColumn = column(['地点', 'location']);
-    final ratingColumn = column(['评分', 'rating']);
-    final createdColumn = column(['记录时间', '创建时间', 'created_at', 'createdAt']);
+    final emojiColumn = column((l10n) => l10n.csvHeaderIcon, ['emoji']);
+    final categoryColumn = column((l10n) => l10n.csvHeaderCategory, const []);
+    final noteColumn = column((l10n) => l10n.csvHeaderNote, const []);
+    final costColumn = column((l10n) => l10n.csvHeaderCost, ['费用']);
+    final locationColumn = column((l10n) => l10n.csvHeaderLocation, const []);
+    final ratingColumn = column((l10n) => l10n.csvHeaderRating, const []);
+    final createdColumn = column((l10n) => l10n.csvHeaderRecordedAt, [
+      '创建时间',
+      'created_at',
+      'createdAt',
+    ]);
 
     final drafts = <String, _CsvItemDraft>{};
     final records = <ImportRecord>[];
@@ -293,11 +324,13 @@ class DataTransfer {
       final name = cell(nameColumn);
       final date = _parseDate(cell(dateColumn));
       if (name.isEmpty || date == null) {
-        throw DataTransferException('第 ${index + 1} 行缺少事项名称或日期不正确');
+        throw DataTransferException(
+          (l10n) => l10n.importErrorInvalidRow(index + 1),
+        );
       }
       final category = cell(categoryColumn).isEmpty
-          ? '其他'
-          : cell(categoryColumn);
+          ? fallbackCategory
+          : categoryFromLabel(cell(categoryColumn));
       final key = 'csv:${name.toLowerCase()}|${category.toLowerCase()}';
       final emoji = cell(emojiColumn);
       final createdAt = _tryParseDateTime(cell(createdColumn)) ?? date;
@@ -330,7 +363,7 @@ class DataTransfer {
     }
 
     if (records.isEmpty) {
-      throw DataTransferException('CSV 里没有可导入的记录');
+      throw DataTransferException((l10n) => l10n.importErrorNoCsvRecords);
     }
 
     return ImportBundle(
@@ -501,7 +534,9 @@ class _CsvItemDraft {
 
   ItemPreset? get _preset {
     for (final preset in itemPresets) {
-      if (preset.name == name) return preset;
+      if (allLocalizations.any((l10n) => preset.nameIn(l10n) == name)) {
+        return preset;
+      }
     }
     return null;
   }

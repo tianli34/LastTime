@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../models/item_stats.dart';
 import '../theme/app_colors.dart';
 
@@ -15,35 +16,38 @@ class RhythmStatusStyle {
   final Color background;
 }
 
-RhythmStatusStyle rhythmStatusStyle(RhythmStatus status) {
+RhythmStatusStyle rhythmStatusStyle(
+  AppLocalizations l10n,
+  RhythmStatus status,
+) {
   switch (status) {
     case RhythmStatus.none:
-      return const RhythmStatusStyle(
-        label: '还没记录',
+      return RhythmStatusStyle(
+        label: l10n.statusNone,
         foreground: AppColors.muted,
-        background: Color(0xFFF1ECE4),
+        background: const Color(0xFFF1ECE4),
       );
     case RhythmStatus.fresh:
-      return const RhythmStatusStyle(
-        label: '刚刚开始',
+      return RhythmStatusStyle(
+        label: l10n.statusFresh,
         foreground: AppColors.inkSoft,
-        background: Color(0xFFF1ECE4),
+        background: const Color(0xFFF1ECE4),
       );
     case RhythmStatus.onTrack:
-      return const RhythmStatusStyle(
-        label: '在节奏里',
+      return RhythmStatusStyle(
+        label: l10n.statusOnTrack,
         foreground: AppColors.sage,
         background: AppColors.sageSoft,
       );
     case RhythmStatus.due:
-      return const RhythmStatusStyle(
-        label: '差不多到时间了',
+      return RhythmStatusStyle(
+        label: l10n.statusDue,
         foreground: AppColors.amber,
         background: AppColors.amberSoft,
       );
     case RhythmStatus.overdue:
-      return const RhythmStatusStyle(
-        label: '有阵子没记录了',
+      return RhythmStatusStyle(
+        label: l10n.statusOverdue,
         foreground: AppColors.ember,
         background: AppColors.emberSoft,
       );
@@ -71,7 +75,7 @@ class StatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = rhythmStatusStyle(status);
+    final style = rhythmStatusStyle(context.l10n, status);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
